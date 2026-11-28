@@ -61,7 +61,7 @@
 	var RIGHTTAIL = 1;
 	var TWOTAIL = 2;
 
-	var MAXLISTSIZE = 50;
+	var MAXLISTSIZE = 999;   // most rows a list can have (same as the TI-84)
 
 	var PRECISION = 9;
 	var DEC_PREC = Math.pow(10, -PRECISION)

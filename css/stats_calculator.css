@@ -363,3 +363,167 @@ main {
 	cursor: pointer;
 	padding: 8px 0;
 }
+
+
+/* ---- List Editor ---- */
+
+.le-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	margin-bottom: 8px;
+}
+
+.le-formula {
+	display: flex;
+	flex: 1 1 260px;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+.le-formula label {
+	font-weight: bold;
+}
+.tool-panel .le-formula input[type="text"] {
+	flex: 1 1 auto;
+	width: auto;
+	min-width: 0;
+	min-height: 44px;
+}
+
+.btn-small {
+	min-height: 44px;
+	padding: 6px 16px;
+	font-size: 1rem;
+}
+
+.le-clear {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+.btn-secondary {
+	min-height: 44px;
+	padding: 6px 12px;
+	font-family: inherit;
+	font-size: 1rem;
+	color: #003f6e;
+	background: #fff;
+	border: 2px solid #005a9c;
+	border-radius: 4px;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+.btn-secondary:hover {
+	background: #e3edf8;
+}
+
+/* The scrolling box: the heading row stays put while the rows scroll. */
+.le-scroll {
+	height: min(62vh, 34rem);
+	min-height: 14rem;
+	overflow: auto;
+	scroll-padding-top: 4.5rem;      /* keep the focused cell clear of the pinned heading */
+	background: #fff;
+	border: 2px solid #595959;
+	border-radius: 4px;
+}
+
+.le-table {
+	width: 100%;
+	table-layout: fixed;
+	border-collapse: separate;
+	border-spacing: 0;
+}
+
+.le-table thead th {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	padding: 2px 4px 4px;
+	text-align: center;
+	background: #f1f1f1;
+	border-bottom: 2px solid #595959;
+}
+
+.le-table .le-rownum {
+	width: 3.2rem;
+}
+.le-table tbody th.le-rownum {
+	padding: 0 4px;
+	font-weight: normal;
+	font-size: 0.9rem;
+	color: #333;
+	text-align: center;
+	background: #f6f6f6;
+	border-bottom: 1px solid #ccc;
+}
+
+.le-sort {
+	min-height: 44px;
+	padding: 4px 10px;
+	font-family: inherit;
+	font-size: 1.1rem;
+	font-weight: bold;
+	color: #000;
+	background: none;
+	border: none;
+	cursor: pointer;
+}
+.le-sort:hover {
+	background: #ddd;
+}
+.le-arrow::after {
+	content: "\2195";               /* up-down arrow: sortable */
+	font-weight: normal;
+	color: #555;
+}
+th[aria-sort="ascending"]  .le-arrow::after { content: "\25B2"; color: #003f6e; }
+th[aria-sort="descending"] .le-arrow::after { content: "\25BC"; color: #003f6e; }
+
+.le-count {
+	display: block;
+	font-size: 0.8rem;
+	font-weight: normal;
+	color: #333;
+}
+
+.le-table td {
+	padding: 0;
+	border-bottom: 1px solid #ccc;
+}
+
+.tool-panel .le-table input.le-cell {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 44px;
+	padding: 4px 8px;
+	font-size: 1.05rem;
+	border: 1px solid #999;
+	border-radius: 0;
+	background: #fff;
+}
+@media (pointer: fine) {
+	.tool-panel .le-table input.le-cell {
+		min-height: 34px;
+	}
+}
+.tool-panel .le-table input.le-cell:focus-visible {
+	position: relative;               /* so the outline is not hidden by neighbours */
+	z-index: 1;
+	outline-offset: -3px;
+}
+
+/* An entry that is not a number: dashed, thick border and a tint (not color alone) */
+.tool-panel .le-table input.le-cell.le-invalid {
+	border: 3px dashed #b00020;
+	background: #fdecea;
+}
+
+.le-status {
+	min-height: 1.4em;
+	margin: 6px 0 0;
+	font-size: 0.95rem;
+}

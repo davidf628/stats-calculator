@@ -4,26 +4,27 @@
 // (Calc, 1-Var Stats, Linear Regression).
 //////////////////////////////////////////////////////////////////////////////
 
+// Returns the cells (<input> elements) of list L1, L2 or L3, top to bottom, or
+// undefined if the name is not one of those.  The List Editor creates them.
 function getListByName(listname) {
-    listname = listname.trim();
-    listname = listname.toLowerCase();
-    if(listname == "l1") {
-        return list1_data;
-    } else if(listname == "l2") {
-        return list2_data;
-    } else if(listname == "l3") {
-        return list3_data;
-    } else return undefined;
+    listname = listname.trim().toLowerCase();
+    var index = ['l1', 'l2', 'l3'].indexOf(listname);
+    if (index < 0) {
+        return undefined;
+    }
+    return Array.prototype.slice.call(
+        document.querySelectorAll('#le-body .le-cell[data-list="' + index + '"]'));
 }
 
+// The numbers in a list's non-blank cells (throws if a cell cannot be evaluated).
 function getRawData(list_data) {
     if(list_data == undefined) {
         return undefined;
     } else {
         var raw_data = [];
         for (var i = 0; i < list_data.length; i++) {
-            var data = list_data[i].rendNodeInput.value;
-            if (data !== '') {
+            var data = list_data[i].value;
+            if (data.trim() !== '') {          // a cell holding only spaces counts as blank
                 var val = math.evaluate(data);
                 raw_data.push(val);
             }
@@ -41,7 +42,7 @@ function readListValues(listName) {
     }
     var values = [];
     for (var i = 0; i < list.length; i++) {
-        var text = list[i].rendNodeInput.value.trim();
+        var text = list[i].value.trim();
         if (text === '') { continue; }
         var v;
         try { v = math.evaluate(text); } catch (err) { v = NaN; }

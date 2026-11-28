@@ -134,6 +134,7 @@ TODO:
 	</form>
 	<details class="about">
 		<summary>About and keyboard help</summary>
+		<p><strong>List Editor:</strong> press <kbd>Enter</kbd> to move down a row (<kbd>Shift</kbd>+<kbd>Enter</kbd> moves up) and <kbd>Tab</kbd> to move across. You can paste a column or block of values copied from a spreadsheet. Your lists are remembered while this browser tab stays open.</p>
 		<p><strong>Keyboard shortcut:</strong> press <kbd>Alt</kbd>+<kbd>M</kbd> (<kbd>Option</kbd>+<kbd>M</kbd> on a Mac) from anywhere on the page to move to the menu. Press it again to return to where you were. Use the arrow keys to move around an open menu, and <kbd>Esc</kbd> to close it.</p>
 		<p>Statistics Calculator, created by David Flenner, copyright 2020.</p>
 		<p>This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or any later version.</p>
@@ -203,13 +204,43 @@ TODO:
 	</table>
 </section>
 
+<section id="list-editor" class="tool-panel list-editor">
+	<div class="le-toolbar">
+		<form id="le-formula-form" class="le-formula" autocomplete="off">
+			<label for="le-formula">Formula</label>
+			<input type="text" id="le-formula" placeholder="L3 = L1 * 2 + L2" autocapitalize="off" autocorrect="off" spellcheck="false">
+			<button type="submit" class="btn btn-small">Apply</button>
+		</form>
+		<div id="le-clear-buttons" class="le-clear" role="group" aria-label="Clear a list">
+			<button type="button" class="btn-secondary" data-clear="0">Clear L1</button>
+			<button type="button" class="btn-secondary" data-clear="1">Clear L2</button>
+			<button type="button" class="btn-secondary" data-clear="2">Clear L3</button>
+		</div>
+	</div>
+	<div id="le-scroll" class="le-scroll">
+		<table id="le-table" class="le-table">
+			<caption class="sr-only">Data lists L1, L2 and L3. Press Enter to move down a row and Tab to move across. You can paste several values from a spreadsheet. The column headings sort each list.</caption>
+			<thead>
+				<tr>
+					<th scope="col" class="le-rownum"><span class="sr-only">Row</span></th>
+					<th scope="col" data-col="0" aria-sort="none"><button type="button" class="le-sort" data-sort="0" aria-label="Sort L1">L1 <span class="le-arrow" aria-hidden="true"></span></button><span class="le-count" id="le-count-0">n = 0</span></th>
+					<th scope="col" data-col="1" aria-sort="none"><button type="button" class="le-sort" data-sort="1" aria-label="Sort L2">L2 <span class="le-arrow" aria-hidden="true"></span></button><span class="le-count" id="le-count-1">n = 0</span></th>
+					<th scope="col" data-col="2" aria-sort="none"><button type="button" class="le-sort" data-sort="2" aria-label="Sort L3">L3 <span class="le-arrow" aria-hidden="true"></span></button><span class="le-count" id="le-count-2">n = 0</span></th>
+				</tr>
+			</thead>
+			<tbody id="le-body"></tbody>
+		</table>
+	</div>
+	<p id="le-status" class="le-status" role="status" aria-live="polite"></p>
+	<div id="le-error" class="error" role="alert" hidden></div>
+</section>
+
 <!-- Tool panels drawn by JSXGraph (each tool script draws its own board into one of these) -->
 <div id="standard_normal" class="jxgbox" style="width:540px; height:540px;"></div>
 <div id="t-distribution" class="jxgbox" style="width:540px; height:540px;"></div>
 <div id="chi-distribution" class="jxgbox" style="width:540px; height:540px;"></div>
 <div id="f-distribution" class="jxgbox" style="width:540px; height:540px;"></div>
 <div id="binomial-distribution" class="jxgbox" style="width:540px; height:540px;"></div>
-<div id="list-editor" class="jxgbox" style="width:540px; height:540px;"></div>
 <div id="z-interval" class="jxgbox" style="width:540px; height:540px;"></div>
 <div id="t-interval" class="jxgbox" style="width:540px; height:540px;"></div>
 <div id="prop-interval" class="jxgbox" style="width:540px; height:540px;"></div>

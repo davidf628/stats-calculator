@@ -1,169 +1,423 @@
 //////////////////////////////////////////////////////////////////////////////
-// List Editor
+// List Editor: three lists (L1, L2, L3) in a scrolling HTML table.
+//
+//   - Rows are added on demand, up to MAXLISTSIZE (999, like the TI-84).
+//   - Enter moves down a row (Shift+Enter up), Tab moves across, and the
+//     Up / Down arrow keys move between rows.
+//   - Pasting several values from a spreadsheet fills the cells below and to
+//     the right of the one that was pasted into.
+//   - Entries that are not numbers are flagged as they are entered.
+//   - Click a column heading to sort that list.
+//   - Formulas such as  L3 = L1 * 2 + L2  are applied to every row.
+//   - The lists are remembered (for this browser tab only) in sessionStorage.
+//
+// Other tools read the lists through getListByName() / getRawData() /
+// readListValues() in list_utils.js, which look the cells up by their
+// data-list attribute.
 //////////////////////////////////////////////////////////////////////////////
 
-var list_board = JXG.JSXGraph.initBoard('list-editor', {
-		boundingbox: [0,10,10,0],
-      	showCopyright: false,
-      	showNavigation: true,
-		keepaspectratio: false,
-		axis: false,
-		zoom: {
-			factorX: 1.25,
-			factorY: 1.25,
-			wheel: false,
-			needshift: false,
-			eps: 0.1,
-				enabled: false
-		  },
-		pan: {
-			enabled: true
-		},
-    	keyboard: {
-        	enabled: false
-    	}
+(function () {
+    'use strict';
+
+    var NAMES = ['L1', 'L2', 'L3'];
+    var INITIAL_ROWS = 25;
+    var GROW_BY = 20;
+    var MAX_ROWS = MAXLISTSIZE;
+    var STORAGE_KEY = 'statscalc.lists.v1';
+
+    var body       = document.getElementById('le-body');
+    var statusEl   = document.getElementById('le-status');
+    var errorEl    = document.getElementById('le-error');
+    var formulaEl  = document.getElementById('le-formula');
+    var formulaForm = document.getElementById('le-formula-form');
+    var table      = document.getElementById('le-table');
+
+    var cols = [[], [], []];                   // cols[list][row] = the <input>
+    var sortState = ['none', 'none', 'none'];  // 'none' | 'ascending' | 'descending'
+
+    // -------------------------------------------------------------- messages
+
+    function announce(message) {
+        errorEl.hidden = true;
+        statusEl.textContent = message;
+    }
+
+    function showError(message) {
+        statusEl.textContent = '';
+        errorEl.textContent = 'Error: ' + message;
+        errorEl.hidden = false;
+    }
+
+    function clearMessages() {
+        statusEl.textContent = '';
+        errorEl.hidden = true;
+    }
+
+    // ------------------------------------------------------------------ rows
+
+    function rowCount() { return cols[0].length; }
+
+    function addRows(howMany) {
+        howMany = Math.min(howMany, MAX_ROWS - rowCount());
+        if (howMany <= 0) { return 0; }
+        var fragment = document.createDocumentFragment();
+        var first = rowCount();
+
+        for (var i = 0; i < howMany; i++) {
+            var r = first + i;
+            var tr = document.createElement('tr');
+            var th = document.createElement('th');
+            th.scope = 'row';
+            th.className = 'le-rownum';
+            th.textContent = r + 1;
+            tr.appendChild(th);
+
+            for (var c = 0; c < 3; c++) {
+                var td = document.createElement('td');
+                var input = document.createElement('input');
+                input.type = 'text';
+                input.className = 'le-cell';
+                input.setAttribute('data-list', c);
+                input.setAttribute('data-row', r);
+                input.setAttribute('aria-label', NAMES[c] + ' row ' + (r + 1));
+                input.setAttribute('autocomplete', 'off');
+                input.setAttribute('autocapitalize', 'off');
+                input.setAttribute('autocorrect', 'off');
+                input.setAttribute('spellcheck', 'false');
+                input.setAttribute('enterkeyhint', 'next');
+                td.appendChild(input);
+                tr.appendChild(td);
+                cols[c].push(input);
+            }
+            fragment.appendChild(tr);
+        }
+        body.appendChild(fragment);
+        return howMany;
+    }
+
+    function ensureRows(count) {
+        if (rowCount() < count) { addRows(count - rowCount()); }
+    }
+
+    // Keep a few spare rows below wherever the person is working.
+    function ensureBuffer(row) {
+        if (row >= rowCount() - 3) { addRows(GROW_BY); }
+    }
+
+    function focusCell(list, row) {
+        var cell = cols[list][row];
+        if (cell) { cell.focus(); cell.select(); }
+    }
+
+    // -------------------------------------------------------- reading values
+
+    // The number in a cell, or null if the text is not a finite number.
+    // (Entries such as 1/2 or 3+4 are allowed, like everywhere else.)
+    function parseCell(text) {
+        try {
+            var v = math.evaluate(text);
+            return (typeof v === 'number' && isFinite(v)) ? v : null;
+        } catch (err) {
+            return null;
+        }
+    }
+
+    function setInvalid(cell, invalid) {
+        cell.classList.toggle('le-invalid', invalid);
+        if (invalid) { cell.setAttribute('aria-invalid', 'true'); }
+        else { cell.removeAttribute('aria-invalid'); }
+    }
+
+    // Flag a cell that holds something that is not a number.  Returns true if OK.
+    function validateCell(cell) {
+        var text = cell.value.trim();
+        var ok = (text === '') || parseCell(text) !== null;
+        setInvalid(cell, !ok);
+        return ok;
+    }
+
+    // ------------------------------------------------- counts and saving
+
+    function updateCounts() {
+        for (var c = 0; c < 3; c++) {
+            var n = 0, bad = 0;
+            for (var r = 0; r < cols[c].length; r++) {
+                var cell = cols[c][r];
+                if (cell.value.trim() === '') { continue; }
+                if (cell.classList.contains('le-invalid')) { bad++; } else { n++; }
+            }
+            document.getElementById('le-count-' + c).textContent =
+                'n = ' + n + (bad ? ' (' + bad + ' invalid)' : '');
+        }
+    }
+
+    function saveNow() {
+        try {
+            var data = cols.map(function (list) {
+                var values = list.map(function (cell) { return cell.value; });
+                while (values.length && values[values.length - 1].trim() === '') { values.pop(); }
+                return values;
+            });
+            sessionStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        } catch (err) { /* storage unavailable: the lists just are not remembered */ }
+    }
+
+    function loadSaved() {
+        try {
+            var data = JSON.parse(sessionStorage.getItem(STORAGE_KEY));
+            if (!Array.isArray(data) || data.length !== 3) { return; }
+            var longest = 0;
+            data.forEach(function (list) {
+                if (!Array.isArray(list)) { throw new Error('bad data'); }
+                longest = Math.max(longest, Math.min(list.length, MAX_ROWS));
+            });
+            ensureRows(Math.max(INITIAL_ROWS, longest + 10));
+            data.forEach(function (list, c) {
+                list.slice(0, MAX_ROWS).forEach(function (text, r) {
+                    cols[c][r].value = String(text);
+                    validateCell(cols[c][r]);
+                });
+            });
+        } catch (err) { /* ignore damaged or missing saved data */ }
+    }
+
+    var updateTimer = null;
+    function scheduleUpdate() {
+        clearTimeout(updateTimer);
+        updateTimer = setTimeout(function () { updateCounts(); saveNow(); }, 150);
+    }
+
+    function updateNow() {
+        clearTimeout(updateTimer);
+        updateCounts();
+        saveNow();
+    }
+
+    function setSortState(list, state) {
+        sortState[list] = state;
+        table.querySelector('th[data-col="' + list + '"]').setAttribute('aria-sort', state);
+    }
+
+    // ---------------------------------------------------------- cell events
+
+    body.addEventListener('input', function (e) {
+        var cell = e.target;
+        if (!cell.classList.contains('le-cell')) { return; }
+        var list = Number(cell.getAttribute('data-list'));
+        var row = Number(cell.getAttribute('data-row'));
+
+        // Stop flagging as soon as the entry becomes valid again.
+        if (cell.classList.contains('le-invalid') && validateCell(cell)) { clearMessages(); }
+        setSortState(list, 'none');
+        ensureBuffer(row);
+        scheduleUpdate();
     });
 
-var list1_data = [];
-var list2_data = [];
-var list3_data = [];
+    body.addEventListener('change', function (e) {
+        var cell = e.target;
+        if (!cell.classList.contains('le-cell')) { return; }
+        if (!validateCell(cell)) {
+            var list = Number(cell.getAttribute('data-list'));
+            var row = Number(cell.getAttribute('data-row'));
+            showError(NAMES[list] + ' row ' + (row + 1) + ': \u201c' + cell.value.trim() + '\u201d is not a number.');
+        }
+        scheduleUpdate();
+    });
 
-// These status flags can be 'unsorted', 'ascending', or 'descending', depending on the
-// current sort order, this just allows the button to toggle the sort order
+    body.addEventListener('focusin', function (e) {
+        if (e.target.classList.contains('le-cell')) {
+            ensureBuffer(Number(e.target.getAttribute('data-row')));
+        }
+    });
 
-let list_sortStatus = {
-    l1: 'unsorted',
-    l2: 'unsorted',
-    l3: 'unsorted',
-}
+    body.addEventListener('keydown', function (e) {
+        var cell = e.target;
+        if (!cell.classList.contains('le-cell')) { return; }
+        if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) { return; }
 
-let list_title1 = list_board.create('button', [1.25, 9.6, 'L1', () => {
-    list_sortStatus.l1 = list_sort(list1_data, list_sortStatus.l1);
-}], { fixed: true, fontSize: 18 });
+        var list = Number(cell.getAttribute('data-list'));
+        var row = Number(cell.getAttribute('data-row'));
+        var target = null;
 
-let list_title2 = list_board.create('button', [3.25, 9.6, 'L2', () => {
-    list_sortStatus.l2 = list_sort(list2_data, list_sortStatus.l2);
-}], { fixed: true, fontSize: 18 });
+        if (e.key === 'Enter') { target = e.shiftKey ? row - 1 : row + 1; }
+        else if (e.key === 'ArrowDown' && !e.shiftKey) { target = row + 1; }
+        else if (e.key === 'ArrowUp' && !e.shiftKey) { target = row - 1; }
+        else { return; }
 
-let list_title3 = list_board.create('button', [5.25, 9.6, 'L3', () => {
-    list_sortStatus.l3 = list_sort(list3_data, list_sortStatus.l3);
-}], { fixed: true, fontSize: 18 });
+        e.preventDefault();
+        if (target < 0) { return; }
+        ensureRows(target + 1 + GROW_BY);
+        if (target < rowCount()) { focusCell(list, target); }
+    });
 
-function list_getValues(list) {
-    let a = list.map( (x) => math.evaluate(x.rendNodeInput.value));
-    return a.filter( (x) => x !== undefined)
-}
+    // Pasting several values (e.g. a column or block copied from a spreadsheet)
+    body.addEventListener('paste', function (e) {
+        var cell = e.target;
+        if (!cell.classList.contains('le-cell')) { return; }
 
-function list_setValues(list, data) {
-    data.forEach( (x, i) => list[i].rendNodeInput.value = data[i]);
-}
+        var text = (e.clipboardData || window.clipboardData).getData('text');
+        text = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+        if (text.indexOf('\n') < 0 && text.indexOf('\t') < 0) {
+            return;                           // a single value: let the browser paste it normally
+        }
+        e.preventDefault();
 
-function list_clearList(list) {
-    list.forEach( (x, i) => list[i].rendNodeInput.value = "");
-}
+        var startList = Number(cell.getAttribute('data-list'));
+        var startRow = Number(cell.getAttribute('data-row'));
+        var lines = text.split('\n');
+        var rowsUsed = 0, colsUsed = 0, droppedColumns = false, truncated = false, notNumbers = 0;
 
-function list_sort(list, order) {
-    let data = list_getValues(list);
-    if (order === 'ascending') {
-        data.sort( (a, b) => b - a );
-        order = 'descending';
-    } else {
-        data.sort( (a, b) => a - b );
-        order = 'ascending';
+        for (var i = 0; i < lines.length; i++) {
+            var row = startRow + i;
+            if (row >= MAX_ROWS) { truncated = true; break; }
+            ensureRows(row + 1);
+            var fields = lines[i].split('\t');
+            for (var j = 0; j < fields.length; j++) {
+                var c = startList + j;
+                if (c > 2) { droppedColumns = true; break; }
+                var target = cols[c][row];
+                target.value = fields[j].trim();
+                if (!validateCell(target)) { notNumbers++; }
+                colsUsed = Math.max(colsUsed, j + 1);
+            }
+            rowsUsed++;
+        }
+        for (var k = 0; k < colsUsed; k++) { setSortState(startList + k, 'none'); }
+        ensureBuffer(startRow + rowsUsed);
+
+        var message = 'Pasted ' + rowsUsed + (rowsUsed === 1 ? ' row' : ' rows') + ' into '
+            + NAMES[startList] + (colsUsed > 1 ? '\u2013' + NAMES[startList + colsUsed - 1] : '')
+            + ' starting at row ' + (startRow + 1) + '.';
+        if (droppedColumns) { message += ' Columns beyond L3 were ignored.'; }
+        if (truncated) { message += ' Only ' + MAX_ROWS + ' rows fit; the rest were ignored.'; }
+        if (notNumbers) { message += ' ' + notNumbers + (notNumbers === 1 ? ' entry is' : ' entries are') + ' not a number (marked).'; }
+        if (notNumbers) { showError(message); } else { announce(message); }
+        updateNow();
+    });
+
+    // ----------------------------------------------------------- sort / clear
+
+    function sortList(list) {
+        var items = [];
+        for (var r = 0; r < cols[list].length; r++) {
+            var text = cols[list][r].value;
+            if (text.trim() === '') { continue; }
+            var v = parseCell(text.trim());
+            if (v === null) {
+                showError('Cannot sort ' + NAMES[list] + ': row ' + (r + 1) + ' (\u201c' + text.trim() + '\u201d) is not a number.');
+                return;
+            }
+            items.push({ text: text, value: v });
+        }
+        if (items.length === 0) {
+            announce(NAMES[list] + ' is empty.');
+            return;
+        }
+        var order = (sortState[list] === 'ascending') ? 'descending' : 'ascending';
+        items.sort(function (a, b) { return order === 'ascending' ? a.value - b.value : b.value - a.value; });
+
+        for (var i = 0; i < cols[list].length; i++) {
+            cols[list][i].value = (i < items.length) ? items[i].text : '';
+        }
+        setSortState(list, order);
+        announce(NAMES[list] + ' sorted ' + order + '.');
+        updateNow();
     }
-    list_clearList(list);
-    list_setValues(list, data);
-    return order;
-}
 
-var list_clear_button1 = list_board.create('button', [7.5, 8, 'Clear L1', () => { list_clearList(list1_data) }]);
-var list_clear_button2 = list_board.create('button', [7.5, 7.5, 'Clear L2', () => { list_clearList(list2_data) }]);
-var list_clear_button2 = list_board.create('button', [7.5, 7, 'Clear L3', () => { list_clearList(list3_data) }]);
+    function clearList(list) {
+        cols[list].forEach(function (cell) { cell.value = ''; setInvalid(cell, false); });
+        setSortState(list, 'none');
+        announce(NAMES[list] + ' cleared.');
+        updateNow();
+    }
 
-var list_formula = list_board.create('input', [7.5, 5.5, '', ''], { fontSize: 18, cssStyle: 'width: 100px', fixed: true });
-list_formula.rendNodeInput.onkeypress = function(e) {
-	if(e.which == 13) {
-		list_calculate();
-	}
-};
+    table.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-sort]');
+        if (btn) { sortList(Number(btn.getAttribute('data-sort'))); }
+    });
 
-var list_calculate_button = list_board.create('button', [7.5, 4.5, 'Apply Formula', function() { list_calculate(); }], { fixed : true });
+    document.getElementById('le-clear-buttons').addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-clear]');
+        if (btn) { clearList(Number(btn.getAttribute('data-clear'))); }
+    });
 
-function list_calculate() {
+    // ---------------------------------------------------------------- formula
 
-	var formula = list_formula.rendNodeInput.value.toLowerCase();
-
-	if (formula.startsWith('l1')) {
-
-		var parts = formula.split('=');
-		for(var i = 0; i < list1_data.length; i++) {
-			if (list2_data[i].rendNodeInput.value !== '') {
-				var val2 = evalstr(list2_data[i].rendNodeInput.value);
-				var val3 = evalstr(list3_data[i].rendNodeInput.value);
-				var scope = { l2: val2, l3: val3 };
-				list1_data[i].rendNodeInput.value = round(math.evaluate(formula, scope), PRECISION);
-			}
-		}
-
-	} else if (formula.startsWith('l2')) {
-
-		var parts = formula.split('=');
-		for(var i = 0; i < list2_data.length; i++) {
-			if (list1_data[i].rendNodeInput.value !== '') {
-				var val1 = evalstr(list1_data[i].rendNodeInput.value);
-				var val3 = evalstr(list3_data[i].rendNodeInput.value);
-				var scope = { l1: val1, l3: val3 };
-				list2_data[i].rendNodeInput.value = round(math.evaluate(formula, scope), PRECISION);
-			}
-		}
-	} else if (formula.startsWith('l3')) {
-
-		var parts = formula.split('=');
-		for(var i = 0; i < list3_data.length; i++) {
-			if (list1_data[i].rendNodeInput.value !== '') {
-				var val1 = evalstr(list1_data[i].rendNodeInput.value);
-				var val2 = evalstr(list2_data[i].rendNodeInput.value);
-				var scope = { l1: val1, l2: val2 };
-				list3_data[i].rendNodeInput.value = round(math.evaluate(formula, scope), PRECISION);
-			}
-		}
-
-	} else {
-		alert('Error in list formula. The formula must begin with L1=, L2=, or L3= ');
-	}
-
-}
-
-// These are done in groups to make the tab order more sensible
-for (var i = 0; i < MAXLISTSIZE; i++) {
-	list1_data[i] = list_board.create('input', [0.5, 9 - i * 0.5, '', ''],
-		{ cssStyle: 'width: 100px', fixed: true, fontSize: 18 });
-}
-
-for (var i = 0; i < MAXLISTSIZE; i++) {
-    list2_data[i] = list_board.create('input', [2.5, 9 - i * 0.5, '', ''],
-        { cssStyle: 'width: 100px', fixed: true, fontSize: 18 });
-}
-
-for (var i = 0; i < MAXLISTSIZE; i++) {
-    list3_data[i] = list_board.create('input', [4.5, 9 - i * 0.5, '', ''],
-		{ cssStyle: 'width: 100px', fixed: true, fontSize: 18 });
-}
-
-for(let i = 0; i < MAXLISTSIZE; i++) {
-    list1_data[i].rendNodeInput.onkeypress = function(e) {
-        if(e.which == 13) {
-            list2_data[0].rendNodeInput.focus();
+    // Apply a formula such as  L3 = L1 * 2 + L2  to every row that has a value
+    // in each list the formula uses.  The whole formula is worked out first, so
+    // if anything is wrong, nothing is changed.
+    function applyFormula() {
+        var raw = formulaEl.value.trim();
+        var m = /^l([123])\s*=\s*(.+)$/i.exec(raw);
+        if (!m) {
+            showError('The formula must begin with L1=, L2=, or L3=, for example L3 = L1 * 2 + L2.');
+            return;
         }
-    };
-    list2_data[i].rendNodeInput.onkeypress = function(e) {
-        if(e.which == 13) {
-            list3_data[0].rendNodeInput.focus();
+        var target = Number(m[1]) - 1;
+        var rhs = m[2].trim().toLowerCase();
+
+        var used = [false, false, false];
+        var re = /\bl([123])\b/g, found;
+        while ((found = re.exec(rhs)) !== null) { used[Number(found[1]) - 1] = true; }
+        if (!used[0] && !used[1] && !used[2]) {
+            showError('The formula must use at least one list, for example L3 = L1 * 2.');
+            return;
         }
-    };
-    list3_data[i].rendNodeInput.onkeypress = function(e) {
-        if(e.which == 13) {
-            list1_data[0].rendNodeInput.focus();
+        var usedNames = NAMES.filter(function (n, i) { return used[i]; }).join(', ');
+
+        var results = [];
+        for (var r = 0; r < rowCount(); r++) {
+            var scope = { l1: 0, l2: 0, l3: 0 };
+            var skipRow = false;
+            for (var c = 0; c < 3; c++) {
+                if (!used[c]) { continue; }
+                var text = cols[c][r].value.trim();
+                if (text === '') { skipRow = true; break; }
+                var v = parseCell(text);
+                if (v === null) {
+                    showError(NAMES[c] + ' row ' + (r + 1) + ' (\u201c' + text + '\u201d) is not a number, so the formula was not applied.');
+                    return;
+                }
+                scope['l' + (c + 1)] = v;
+            }
+            if (skipRow) { continue; }
+
+            var value;
+            try {
+                value = math.evaluate(rhs, scope);
+            } catch (err) {
+                showError('Formula error: ' + err.message);
+                return;
+            }
+            if (typeof value !== 'number' || !isFinite(value)) {
+                showError('Row ' + (r + 1) + ': the formula does not give a number (division by zero?). Nothing was changed.');
+                return;
+            }
+            results.push({ row: r, value: round(value, PRECISION) });
         }
-    };
-}
+
+        if (results.length === 0) {
+            showError('There are no rows to calculate: no row has a value in every list the formula uses (' + usedNames + ').');
+            return;
+        }
+        results.forEach(function (x) {
+            cols[target][x.row].value = String(x.value);
+            setInvalid(cols[target][x.row], false);
+        });
+        setSortState(target, 'none');
+        announce('Formula applied to ' + results.length + (results.length === 1 ? ' row' : ' rows') + ' of ' + NAMES[target] + '.');
+        updateNow();
+    }
+
+    formulaForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        applyFormula();
+    });
+
+    // ------------------------------------------------------------------ start
+
+    addRows(INITIAL_ROWS);
+    loadSaved();
+    updateCounts();
+    window.addEventListener('pagehide', saveNow);
+})();
