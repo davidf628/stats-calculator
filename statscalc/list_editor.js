@@ -7,7 +7,9 @@
 //   - Pasting several values from a spreadsheet fills the cells below and to
 //     the right of the one that was pasted into.
 //   - Entries that are not numbers are flagged as they are entered.
-//   - Click a column heading to sort that list.
+//   - Click a column heading to sort that list.  With "Sort lists together"
+//     ticked, the other lists move with it so every row stays together.
+//   - Undo reverses the last sort, clear, formula or paste (up to 25 steps).
 //   - Formulas such as  L3 = L1 * 2 + L2  are applied to every row.
 //   - The lists are remembered (for this browser tab only) in sessionStorage.
 //
@@ -31,6 +33,12 @@
     var formulaEl  = document.getElementById('le-formula');
     var formulaForm = document.getElementById('le-formula-form');
     var table      = document.getElementById('le-table');
+    var undoBtn    = document.getElementById('le-undo');
+    var togetherBox = document.getElementById('le-together');
+
+    var UNDO_LIMIT = 25;
+    var TOGETHER_KEY = 'statscalc.lists.sortTogether';
+    var undoStack = [];     // newest last: { label, snap } where snap = the state BEFORE the change
 
     var cols = [[], [], []];                   // cols[list][row] = the <input>
     var sortState = ['none', 'none', 'none'];  // 'none' | 'ascending' | 'descending'
@@ -198,6 +206,71 @@
         table.querySelector('th[data-col="' + list + '"]').setAttribute('aria-sort', state);
     }
 
+    // ------------------------------------------------------------------ undo
+
+    function takeSnapshot() {
+        return {
+            data: cols.map(function (list) { return list.map(function (cell) { return cell.value; }); }),
+            sort: sortState.slice()
+        };
+    }
+
+    function sameData(a, b) {
+        for (var c = 0; c < 3; c++) {
+            var n = Math.max(a.data[c].length, b.data[c].length);
+            for (var r = 0; r < n; r++) {
+                if ((a.data[c][r] || '') !== (b.data[c][r] || '')) { return false; }
+            }
+        }
+        return true;
+    }
+
+    // Call with the snapshot taken BEFORE a change.  Records an undo step only
+    // if the change really altered the lists (so no-ops do not clutter the stack).
+    function commitChange(label, before) {
+        if (sameData(before, takeSnapshot())) { return; }
+        undoStack.push({ label: label, snap: before });
+        if (undoStack.length > UNDO_LIMIT) { undoStack.shift(); }
+        refreshUndoButton();
+    }
+
+    function refreshUndoButton() {
+        // aria-disabled (not "disabled") so the button keeps keyboard focus when it empties
+        undoBtn.setAttribute('aria-disabled', undoStack.length === 0 ? 'true' : 'false');
+        undoBtn.title = undoStack.length ? 'Undo ' + undoStack[undoStack.length - 1].label : 'Nothing to undo';
+    }
+
+    function undo() {
+        var entry = undoStack.pop();
+        if (!entry) { announce('Nothing to undo.'); return; }
+        var longest = 0;
+        entry.snap.data.forEach(function (list) { longest = Math.max(longest, list.length); });
+        ensureRows(longest);
+        for (var c = 0; c < 3; c++) {
+            for (var r = 0; r < cols[c].length; r++) {
+                var cell = cols[c][r];
+                cell.value = (r < entry.snap.data[c].length) ? entry.snap.data[c][r] : '';
+                validateCell(cell);
+            }
+            setSortState(c, entry.snap.sort[c]);
+        }
+        clearMessages();
+        announce('Undid ' + entry.label + '.');
+        refreshUndoButton();
+        updateNow();
+    }
+
+    undoBtn.addEventListener('click', function () { undo(); });
+
+    // Ctrl/Cmd+Z undoes a list change when the focus is on a button (for example
+    // right after pressing Clear).  Inside a cell the browser's own undo of typing is left alone.
+    document.getElementById('list-editor').addEventListener('keydown', function (e) {
+        if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z') { return; }
+        if (e.target.tagName === 'INPUT') { return; }
+        e.preventDefault();
+        undo();
+    });
+
     // ---------------------------------------------------------- cell events
 
     body.addEventListener('input', function (e) {
@@ -261,6 +334,7 @@
             return;                           // a single value: let the browser paste it normally
         }
         e.preventDefault();
+        var before = takeSnapshot();
 
         var startList = Number(cell.getAttribute('data-list'));
         var startRow = Number(cell.getAttribute('data-row'));
@@ -292,42 +366,71 @@
         if (truncated) { message += ' Only ' + MAX_ROWS + ' rows fit; the rest were ignored.'; }
         if (notNumbers) { message += ' ' + notNumbers + (notNumbers === 1 ? ' entry is' : ' entries are') + ' not a number (marked).'; }
         if (notNumbers) { showError(message); } else { announce(message); }
+        commitChange('the paste', before);
         updateNow();
     });
 
     // ----------------------------------------------------------- sort / clear
 
+    function rowHasData(r) {
+        return cols[0][r].value.trim() !== '' || cols[1][r].value.trim() !== '' || cols[2][r].value.trim() !== '';
+    }
+
+    // Sort one list.  With "Sort lists together" ticked, the other two lists are
+    // re-ordered the same way, so the values in each row stay together (like
+    // SortA(L1,L2,L3) on a TI).  Rows with a blank in the sorted list but values
+    // elsewhere are kept, below the sorted rows, in their original order.
     function sortList(list) {
-        var items = [];
+        var together = togetherBox.checked;
+        var before = takeSnapshot();
+        var items = [];      // rows with a number in the sorted list
+        var leftover = [];   // together only: rows blank in this list but with data elsewhere
+
         for (var r = 0; r < cols[list].length; r++) {
             var text = cols[list][r].value;
-            if (text.trim() === '') { continue; }
+            if (text.trim() === '') {
+                if (together && rowHasData(r)) { leftover.push(r); }
+                continue;
+            }
             var v = parseCell(text.trim());
             if (v === null) {
                 showError('Cannot sort ' + NAMES[list] + ': row ' + (r + 1) + ' (\u201c' + text.trim() + '\u201d) is not a number.');
                 return;
             }
-            items.push({ text: text, value: v });
+            items.push({ row: r, value: v });
         }
         if (items.length === 0) {
             announce(NAMES[list] + ' is empty.');
             return;
         }
         var order = (sortState[list] === 'ascending') ? 'descending' : 'ascending';
-        items.sort(function (a, b) { return order === 'ascending' ? a.value - b.value : b.value - a.value; });
+        items.sort(function (a, b) {
+            var d = (order === 'ascending') ? a.value - b.value : b.value - a.value;
+            return d !== 0 ? d : a.row - b.row;          // equal values keep their original order
+        });
 
-        for (var i = 0; i < cols[list].length; i++) {
-            cols[list][i].value = (i < items.length) ? items[i].text : '';
-        }
+        var sourceRows = items.map(function (x) { return x.row; }).concat(leftover);
+        var lists = together ? [0, 1, 2] : [list];
+        lists.forEach(function (c) {
+            for (var i = 0; i < cols[c].length; i++) {
+                cols[c][i].value = (i < sourceRows.length) ? before.data[c][sourceRows[i]] : '';
+                validateCell(cols[c][i]);
+            }
+        });
+
+        for (var k = 0; k < 3; k++) { if (k !== list && lists.indexOf(k) >= 0) { setSortState(k, 'none'); } }
         setSortState(list, order);
-        announce(NAMES[list] + ' sorted ' + order + '.');
+        announce(NAMES[list] + ' sorted ' + order + (together ? ', with the other lists kept in step.' : '.'));
+        commitChange('sorting ' + NAMES[list] + (together ? ' (lists together)' : ''), before);
         updateNow();
     }
 
     function clearList(list) {
+        var before = takeSnapshot();
         cols[list].forEach(function (cell) { cell.value = ''; setInvalid(cell, false); });
         setSortState(list, 'none');
         announce(NAMES[list] + ' cleared.');
+        commitChange('clearing ' + NAMES[list], before);
         updateNow();
     }
 
@@ -400,12 +503,14 @@
             showError('There are no rows to calculate: no row has a value in every list the formula uses (' + usedNames + ').');
             return;
         }
+        var before = takeSnapshot();
         results.forEach(function (x) {
             cols[target][x.row].value = String(x.value);
             setInvalid(cols[target][x.row], false);
         });
         setSortState(target, 'none');
         announce('Formula applied to ' + results.length + (results.length === 1 ? ' row' : ' rows') + ' of ' + NAMES[target] + '.');
+        commitChange('the formula', before);
         updateNow();
     }
 
@@ -419,5 +524,10 @@
     addRows(INITIAL_ROWS);
     loadSaved();
     updateCounts();
+    refreshUndoButton();
+    try { togetherBox.checked = sessionStorage.getItem(TOGETHER_KEY) === '1'; } catch (err) { /* not remembered */ }
+    togetherBox.addEventListener('change', function () {
+        try { sessionStorage.setItem(TOGETHER_KEY, togetherBox.checked ? '1' : '0'); } catch (err) { /* ignore */ }
+    });
     window.addEventListener('pagehide', saveNow);
 })();

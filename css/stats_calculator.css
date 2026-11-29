@@ -527,3 +527,54 @@ th[aria-sort="descending"] .le-arrow::after { content: "\25BC"; color: #003f6e; 
 	margin: 6px 0 0;
 	font-size: 0.95rem;
 }
+
+/* Undo button (aria-disabled keeps it focusable; just look unavailable) */
+.btn-secondary[aria-disabled="true"] {
+	color: #595959;
+	background: #f1f1f1;
+	border-color: #8a8a8a;
+	cursor: default;
+}
+.btn-secondary[aria-disabled="true"]:hover {
+	background: #f1f1f1;
+}
+
+.le-together {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 44px;
+	cursor: pointer;
+}
+.le-together input[type="checkbox"] {
+	width: 22px;
+	height: 22px;
+	margin: 0;
+}
+.le-together:has(input:focus-visible) {
+	outline: 3px solid #005a9c;
+	outline-offset: 2px;
+}
+
+/* Narrow screens: the formula box gets a whole row, then Undo + Clear buttons share the next one */
+@media (max-width: 600px) {
+	.le-formula {
+		flex-basis: 100%;
+	}
+	.le-toolbar .btn-secondary {
+		padding-left: 10px;
+		padding-right: 10px;
+	}
+	.le-clear {
+		flex-wrap: nowrap;
+	}
+}
+
+/* Very narrow phones (360px-wide Androids): trim the button padding so Undo and
+   the three Clear buttons still fit on one row */
+@media (max-width: 400px) {
+	.le-toolbar .btn-secondary {
+		padding-left: 6px;
+		padding-right: 6px;
+	}
+}
