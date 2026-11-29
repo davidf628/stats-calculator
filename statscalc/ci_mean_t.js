@@ -82,7 +82,7 @@ function tint_docalc() {
 			var xdata = getRawData(getListByName(lists[0]));
 			var fdata = getRawData(getListByName(lists[1]));
 			if (xdata !== undefined && fdata !== undefined) {
-				n = xdata.length;
+				n = stats.wn(xdata, fdata);   // with frequencies, n is the SUM of the frequencies
 				mean = stats.wmean(xdata, fdata);
 				stdev = stats.wstdev(xdata, fdata);
 			} else {

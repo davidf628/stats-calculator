@@ -1,6 +1,6 @@
 //////////////////////////////////////////////////////////////////////////////
 // Navigation: keyboard-accessible disclosure menus, tool switching, and
-// deep links (stats_calculator.html#tool=t-test opens the T Test directly).
+// deep links (index.html#tool=t-test opens the T Test directly).
 //
 // Pattern: W3C ARIA Authoring Practices "Disclosure Navigation Menu".
 //   - Each menu name is a <button aria-expanded="true|false"> that shows or
@@ -90,6 +90,9 @@
 		heading.textContent = label;
 		document.title = label + ' \u2013 Statistics Calculator';
 		currentTool = id;
+
+		// Let pages that share entries with other pages refresh what they show.
+		document.dispatchEvent(new CustomEvent('statscalc:toolshown', { detail: { id: id } }));
 
 		if (source === 'user') {
 			heading.focus();                       // screen readers announce the new tool

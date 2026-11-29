@@ -578,3 +578,182 @@ th[aria-sort="descending"] .le-arrow::after { content: "\25BC"; color: #003f6e; 
 		padding-right: 6px;
 	}
 }
+
+/* ---- Interval and test pages built by statscalc/stat_page.js ---- */
+
+.stat-fieldset {
+	margin: 0 0 12px;
+	padding: 8px 12px 10px;
+	border: 2px solid #c8c8c8;
+	border-radius: 6px;
+}
+.stat-fieldset legend {
+	padding: 0 6px;
+	font-weight: bold;
+}
+
+.hyp-line,
+.source-line {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 10px;
+	margin: 4px 0;
+}
+.source-line {
+	margin: 0 0 12px;
+}
+.hyp-text {
+	font-size: 1.1rem;
+	white-space: nowrap;
+}
+.hyp-text sub {
+	font-size: 0.7em;
+}
+.tool-panel .hyp-input {
+	width: 9rem;
+	flex: 0 1 9rem;
+}
+.hyp-echo {
+	min-width: 2rem;
+	font-weight: bold;
+}
+.echo-placeholder {
+	font-weight: normal;
+	color: #595959;
+}
+
+/* A row of choices that looks like joined buttons but is a real radio group */
+.segmented {
+	display: inline-flex;
+	border: 2px solid #595959;
+	border-radius: 6px;
+	overflow: hidden;
+}
+.segmented label {
+	position: relative;
+	display: block;
+	margin: 0;
+	cursor: pointer;
+}
+.segmented label + label {
+	border-left: 2px solid #595959;
+}
+.segmented input[type="radio"] {
+	position: absolute;
+	opacity: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	cursor: pointer;
+}
+.segmented label > span[aria-hidden] {
+	display: block;
+	min-width: 44px;
+	min-height: 44px;
+	box-sizing: border-box;
+	padding: 10px 14px;
+	text-align: center;
+	font-size: 1.1rem;
+	line-height: 24px;
+	background: #fff;
+	color: #000;
+}
+.segmented input:checked + span[aria-hidden] {
+	background: #005a9c;
+	color: #fff;
+	font-weight: bold;
+}
+.segmented input:focus-visible + span[aria-hidden] {
+	outline: 3px solid #000;
+	outline-offset: -5px;
+}
+.segmented label:hover input:not(:checked) + span[aria-hidden] {
+	background: #e3edf8;
+}
+
+/* Entry fields sit side by side when there is room */
+.stat-fields {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;      /* boxes line up even when one label wraps to two lines */
+	gap: 10px 12px;
+	margin: 0 0 12px;
+}
+.stat-fields .field {
+	flex: 1 1 8rem;
+	min-width: 0;
+	margin: 0;
+}
+.field-error {
+	margin: 4px 0 0;
+	font-size: 0.95rem;
+	color: #5c0010;
+	font-weight: bold;
+}
+.field-error::before {
+	content: "\26A0\FE0E  ";
+}
+.tool-panel input[aria-invalid="true"] {
+	border-color: #b00020;
+	border-width: 3px;
+	background: #fdecea;
+}
+
+.stat-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+
+.stat-results {
+	margin-top: 14px;
+}
+.hyp-summary {
+	margin: 4px 0 8px;
+	font-size: 1.1rem;
+}
+.hyp-summary sub {
+	font-size: 0.7em;
+}
+
+.stat-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	margin: 12px 0;
+}
+.copy-status {
+	font-size: 0.95rem;
+}
+
+details.stat-graph {
+	margin-top: 8px;
+}
+details.stat-graph summary {
+	cursor: pointer;
+	padding: 8px 0;
+	font-weight: bold;
+}
+details.stat-graph figure {
+	margin: 4px 0 0;
+}
+details.stat-graph figcaption {
+	margin-top: 4px;
+	font-size: 0.95rem;
+}
+
+.stat-graph-svg {
+	display: block;
+	width: 100%;
+	max-width: 540px;
+	height: auto;
+}
+.sg-curve  { fill: none; stroke: #000; stroke-width: 2; }
+.sg-shade  { fill: #005a9c; fill-opacity: 0.5; stroke: #005a9c; stroke-width: 1; }
+.sg-axis   { stroke: #000; stroke-width: 1.5; }
+.sg-tick   { font-size: 13px; fill: #000; }
+.sg-label  { font-size: 14px; font-weight: bold; fill: #000; }
+.sg-axislabel { font-size: 14px; font-style: italic; fill: #000; }
+.sg-marker { stroke: #222; stroke-width: 2; stroke-dasharray: 5 4; }
