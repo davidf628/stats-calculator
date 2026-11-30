@@ -1,147 +1,64 @@
 //////////////////////////////////////////////////////////////////////////////
-// Test for a Mean (Normal)
+// Z Test of a Mean (population standard deviation known)
+//
+// Described rather than drawn: see statscalc/stat_page.js for what each part does.
 //////////////////////////////////////////////////////////////////////////////
 
-var ztest_board = JXG.JSXGraph.initBoard('z-test', {
-		boundingbox: [0,10,10,0],
-      	showCopyright: false,
-      	showNavigation: false,
-		keepaspectratio: false,
-		axis: false,
-		zoom: {
-			factorX: 1.25,
-			factorY: 1.25,
-			wheel: false,
-			needshift: false,
-			eps: 0.1,
-				enabled: false
-		  },
-		pan: {
-			enabled: false
+StatPage.create({
+	id: 'z-test',
+	title: 'Z Test of a Mean',
+	group: 'mean1',
+
+	hypotheses: {
+		parameter: '&mu;',
+		plain: '\u03bc',
+		nullField: { id: 'mu0', key: 'mean1.mu0', name: 'the null hypothesis value' }
+	},
+
+	modes: [
+		{
+			id: 'summary', short: 'Summary statistics', label: 'Summary statistics',
+			fields: [
+				{ id: 'mean', key: 'mean1.mean', label: 'Sample mean, <i>x&#772;</i>', name: 'the sample mean' },
+				{ id: 'n', key: 'mean1.n', label: 'Sample size, <i>n</i>', name: 'the sample size', integer: true,
+					rule: { test: function (v) { return v >= 1; }, text: 'at least 1' } }
+			]
 		},
-    	keyboard: {
-        	enabled: false
-    	}
-    });
+		{ id: 'lists', short: 'Data lists', label: 'Data lists', lists: { frequency: true } }
+	],
 
-var ztest_mu = ztest_board.create('input', [0.5, 9, '', 'Null Hypothesis: <i>&mu;</i> = '], inputParam);
-ztest_mu.rendNodeInput.onkeypress = function(e) { if(e.which == 13) { ztest_docalc(); } };
+	// sigma is needed whichever way the sample is entered
+	common: [
+		{ id: 'sigma', key: 'mean1.sigma', label: 'Population standard deviation, <i>&sigma;</i>', name: 'the population standard deviation',
+			rule: { test: function (v) { return v > 0; }, text: 'greater than 0' } }
+	],
 
-var ztest_alt = ztest_board.create('text', [0.5, 8, 'Alternative Hypothesis:'], textParam);
+	alpha: { key: 'mean1.alpha' },     // optional significance level: draws the rejection region
 
-var ztest_cb_ne = JSXCheckbox(ztest_board, 4, 8, '&ne;', true,
-	function() {
-		setCheckbox(ztest_cb_ne, true);
-		setCheckbox(ztest_cb_lt, false);
-		setCheckbox(ztest_cb_gt, false);
-	}, { fontSize: 18, frozen: true, anchorY: 'top'});
-var ztest_cb_lt = JSXCheckbox(ztest_board, 5, 8, '&lt;', false,
-	function() {
-		setCheckbox(ztest_cb_ne, false);
-		setCheckbox(ztest_cb_lt, true);
-		setCheckbox(ztest_cb_gt, false);
-	}, { fontSize: 18, frozen: true, anchorY: 'top'});
-var ztest_cb_gt = JSXCheckbox(ztest_board, 6, 8, '&gt;', false,
-	function() {
-		setCheckbox(ztest_cb_ne, false);
-		setCheckbox(ztest_cb_lt, false);
-		setCheckbox(ztest_cb_gt, true);
-	}, { fontSize: 18, frozen: true, anchorY: 'top'});
+	// With a frequency list, n is the SUM of the frequencies.
+	fromLists: function (x, f) {
+		var s = StatCalcs.sampleSummary(x, f);
+		if (!(s.n >= 1)) { throw new Error('The sample size is ' + s.n + '. At least 1 value is needed.'); }
+		return { mean: s.mean, n: s.n };
+	},
 
-var ztest_mean = ztest_board.create('input', [0.5, 7, '', '<i>x&#772;</i> = '], inputParam);
-ztest_mean.rendNodeInput.onkeypress = function(e) { if(e.which == 13) { ztest_docalc(); } };
-
-var ztest_std = ztest_board.create('input', [0.5, 6, '', '<i>&sigma;</i> = '], inputParam);
-ztest_std.rendNodeInput.onkeypress = function(e) { if(e.which == 13) { ztest_docalc(); } };
-
-var ztest_n = ztest_board.create('input', [0.5, 5, '', '<i>n</i> = '], inputParam);
-ztest_n.rendNodeInput.onkeypress = function(e) { if(e.which == 13) { ztest_docalc(); } };
-
-var ztest_list = ztest_board.create('input', [0.5, 4, 'L1', '<i>List:</i> '], inputParam);
-ztest_list.setAttribute({ disabled: true, strokeColor: 'lightgray' });
-ztest_list.rendNodeInput.onkeypress = function(e) { if(e.which == 13) { ztest_docalc(); } };
-
-var ztest_output = ztest_board.create('text', [0.5, 3, ''], textParam);
-
-var ztest_cb_stats = JSXCheckbox(ztest_board, 6, 7, 'Input from Stats', true,
-	function() {
-		setCheckbox(ztest_cb_stats, true);
-		setCheckbox(ztest_cb_data, false);
-		ztest_list.setAttribute({ disabled: true, strokeColor: 'lightgray' });
-		ztest_mean.setAttribute({ disabled: false, strokeColor: 'black' });
-		ztest_n.setAttribute({ disabled: false, strokeColor: 'black' });
-	}, { fontSize: 18, frozen: true, anchorY: 'top'});
-
-var ztest_cb_data = JSXCheckbox(ztest_board, 6, 6, 'Input from Data', false,
-	function() {
-		setCheckbox(ztest_cb_stats, false);
-		setCheckbox(ztest_cb_data, true);
-		ztest_list.setAttribute({ disabled: false, strokeColor: 'black' });
-		ztest_mean.setAttribute({ disabled: true, strokeColor: 'lightgray' });
-		ztest_n.setAttribute({ disabled: true, strokeColor: 'lightgray' });
-	}, { fontSize: 18, anchorY: 'top', frozen: true });
-
-var ztest_calculate = ztest_board.create('button', [6, 5, 'Calculate',
-	function() { ztest_docalc(); }], buttonParam);
-
-function ztest_docalc() {
-
-	var std = evalstr(ztest_std.rendNodeInput.value);
-	var mu = evalstr(ztest_mu.rendNodeInput.value);
-	var p = NaN, n = NaN, mean = NaN;
-	var listerror = false;
-
-	if(ztest_cb_stats.Value()) {
-		n = evalstr(ztest_n.rendNodeInput.value);
-		mean = evalstr(ztest_mean.rendNodeInput.value);
-	} else {
-		var list = ztest_list.rendNodeInput.value;
-		if (list.includes(',')) {
-			var lists = list.split(',');
-			var xdata = getRawData(getListByName(lists[0]));
-			var fdata = getRawData(getListByName(lists[1]));
-			if (xdata !== undefined && fdata !== undefined) {
-				n = stats.wn(xdata, fdata);   // with frequencies, n is the SUM of the frequencies
-				mean = stats.wmean(xdata, fdata);
-			} else {
-				listerror = true;
-			}
-		} else {
-			xdata = getRawData(getListByName(list));
-			if (xdata !== undefined) {
-				mean = stats.mean(xdata);
-				n = xdata.length;
-			} else {
-				listerror = true;
-			}
-		}
+	compute: function (v, alt) {
+		var r = StatCalcs.zTestOneMean({ mean: v.mean, sigma: v.sigma, n: v.n, mu0: v.mu0, alt: alt });
+		var pText = StatCalcs.formatP(r.p);
+		return {
+			rows: [
+				{ label: 'Test statistic, <i>z</i>',                    plain: 'z',       value: StatCalcs.formatNumber(r.z) },
+				{ label: '<i>p</i>-value',                               plain: 'p-value', value: pText },
+				{ label: 'Sample mean, <i>x&#772;</i>',                  plain: 'x\u0304', value: StatCalcs.formatNumber(v.mean) },
+				{ label: 'Population standard deviation, <i>&sigma;</i>', plain: '\u03c3', value: StatCalcs.formatNumber(v.sigma) },
+				{ label: 'Sample size, <i>n</i>',                        plain: 'n',       value: String(v.n) }
+			],
+			graph: StatGraph.testSpec({
+				pdf: function (x) { return jStat.normal.pdf(x, 0, 1); },
+				stat: r.z, alt: alt, axisLabel: 'z', pText: pText,
+				reject: v.alpha === undefined ? null : { alphaText: String(round(v.alpha, 6)), bounds: StatCalcs.rejectionBounds(function (q) { return jStat.normal.inv(q, 0, 1); }, v.alpha, alt) },
+				title: 'Standard normal distribution'
+			})
+		};
 	}
-
-	if(isNaN(mu) || isNaN(mean) || isNaN(std) || isNaN(n)) {
-		if (listerror) {
-			ztest_output.setText('One of your lists was not found,<br/>&nbsp;&nbsp;&nbsp;try using L1 or L2 as the name of your lists.');
-		} else {
-			ztest_output.setText('One or more input variables is blank or invalid.<br/>&nbsp;&nbsp;&nbsp;Please check your input.');
-		}
-	} else if (n <= 0) {
-		ztest_output.setText('Oops! The sample size, <i>n</i> must be greater than zero.');
-	} else {
-
-		var z = (mean - mu) / (std / sqrt(n));
-
-		if(isChecked(ztest_cb_ne)) {
-			p = 2 * jStat.normal.cdf(-Math.abs(z), 0, 1);
-		} else if(isChecked(ztest_cb_lt)) {
-			p = jStat.normal.cdf(z, 0, 1);
-		} else {
-			p = 1 - jStat.normal.cdf(z, 0, 1);
-		}
-
-		ztest_output.setText(
-			'<i>z</i> = ' + round(z, PRECISION) + '<br/>'
-			+ '<i>p</i>-value = ' + round(p, PRECISION) + '<br/><br/>'
-			+ '<i>x&#772;</i> = ' + round(mean, PRECISION) + '<br/>'
-			+ '<i>&sigma;</i> = ' + round(std, PRECISION) + '<br/>'
-			+ '<i>n</i> = ' + n);
-	}
-}
+});

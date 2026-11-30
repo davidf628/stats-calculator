@@ -685,6 +685,49 @@ th[aria-sort="descending"] .le-arrow::after { content: "\25BC"; color: #003f6e; 
 	min-width: 0;
 	margin: 0;
 }
+/* Two samples side by side: a bordered group for each */
+.stat-group {
+	flex: 1 1 13rem;
+	min-width: 0;
+	margin: 0;
+	padding: 6px 10px 10px;
+	border: 2px solid #c8c8c8;
+	border-radius: 6px;
+}
+.stat-group legend {
+	padding: 0 6px;
+	font-weight: bold;
+}
+.stat-group-fields .field {
+	margin: 0 0 10px;
+}
+.stat-group-fields .field:last-child {
+	margin-bottom: 0;
+}
+.option-line {
+	margin: 0 0 12px;
+}
+.check-line {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	cursor: pointer;
+}
+.check-line input[type="checkbox"] {
+	width: 24px;
+	height: 24px;
+	margin: 0;
+	flex: none;
+}
+.check-line:has(input:focus-visible) {
+	outline: 3px solid #005a9c;
+	outline-offset: 2px;
+}
+.stat-fields > .level-other {
+	flex: 1 1 8rem;
+	min-width: 0;
+}
 .field-error {
 	margin: 4px 0 0;
 	font-size: 0.95rem;
@@ -740,6 +783,7 @@ details.stat-graph figure {
 	margin: 4px 0 0;
 }
 details.stat-graph figcaption {
+	white-space: pre-line;      /* honors the line break between the two caption statements */
 	margin-top: 4px;
 	font-size: 0.95rem;
 }
@@ -754,6 +798,16 @@ details.stat-graph figcaption {
 .sg-shade  { fill: #005a9c; fill-opacity: 0.5; stroke: #005a9c; stroke-width: 1; }
 .sg-axis   { stroke: #000; stroke-width: 1.5; }
 .sg-tick   { font-size: 13px; fill: #000; }
-.sg-label  { font-size: 14px; font-weight: bold; fill: #000; }
+.sg-label  { font-size: 14px; font-weight: bold; fill: #000; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+.sg-reject { stroke: #c00000; stroke-width: 6; stroke-linecap: butt; }
+.sg-reject-head { fill: #c00000; }
+.sg-reject-bracket { fill: none; stroke: #c00000; stroke-width: 3; }
+.sg-reject-line { stroke: #c00000; stroke-width: 2; }
+.sg-reject-label { fill: #a00000; }
+
+/* optional significance level box on the test pages */
+details.alpha-opt { margin: 0 0 12px; }
+details.alpha-opt summary { cursor: pointer; padding: 8px 0; font-weight: bold; }
+details.alpha-opt .field { max-width: 14rem; }
 .sg-axislabel { font-size: 14px; font-style: italic; fill: #000; }
 .sg-marker { stroke: #222; stroke-width: 2; stroke-dasharray: 5 4; }

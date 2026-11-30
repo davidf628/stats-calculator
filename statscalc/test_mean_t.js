@@ -32,6 +32,8 @@ StatPage.create({
 		{ id: 'lists', short: 'Data lists', label: 'Data lists', lists: { frequency: true } }
 	],
 
+	alpha: { key: 'mean1.alpha' },     // optional significance level: draws the rejection region
+
 	// Turn the chosen list(s) into n, mean and s.  With a frequency list, n is the SUM of the frequencies.
 	fromLists: function (x, f, xName) {
 		var s = StatCalcs.sampleSummary(x, f);
@@ -57,6 +59,7 @@ StatPage.create({
 			graph: StatGraph.testSpec({
 				pdf: function (x) { return jStat.studentt.pdf(x, r.df); },
 				stat: r.t, alt: alt, axisLabel: 't', pText: pText,
+				reject: v.alpha === undefined ? null : { alphaText: String(round(v.alpha, 6)), bounds: StatCalcs.rejectionBounds(function (q) { return jStat.studentt.inv(q, r.df); }, v.alpha, alt) },
 				title: 'Student\u2019s t distribution with ' + r.df + ' degrees of freedom'
 			})
 		};

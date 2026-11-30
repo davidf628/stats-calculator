@@ -1,128 +1,54 @@
 //////////////////////////////////////////////////////////////////////////////
-// Confidence Interval for the Mean (Normal)
+// Z Interval for a Mean (population standard deviation known)
+//
+// Described rather than drawn: see statscalc/stat_page.js for what each part does.
 //////////////////////////////////////////////////////////////////////////////
 
-var zint_board = JXG.JSXGraph.initBoard('z-interval', {
-		boundingbox: [0,10,10,0],
-      	showCopyright: false,
-      	showNavigation: false,
-		keepaspectratio: false,
-		axis: false,
-		zoom: {
-			factorX: 1.25,
-			factorY: 1.25,
-			wheel: false,
-			needshift: false,
-			eps: 0.1,
-			enabled: false
+StatPage.create({
+	id: 'z-interval',
+	title: 'Z Interval for a Mean',
+	group: 'mean1',
+
+	modes: [
+		{
+			id: 'summary', short: 'Summary statistics', label: 'Summary statistics',
+			fields: [
+				{ id: 'mean', key: 'mean1.mean', label: 'Sample mean, <i>x&#772;</i>', name: 'the sample mean' },
+				{ id: 'n', key: 'mean1.n', label: 'Sample size, <i>n</i>', name: 'the sample size', integer: true,
+					rule: { test: function (v) { return v >= 1; }, text: 'at least 1' } }
+			]
 		},
-		pan: {
-			enabled: false
-		},
-    	keyboard: {
-        	enabled: false
-    	}
-    });
+		{ id: 'lists', short: 'Data lists', label: 'Data lists', lists: { frequency: true } }
+	],
 
-var zint_mean = zint_board.create('input', [0.5, 9, '', '<i>x&#772;</i> = '], inputParam);
-zint_mean.rendNodeInput.onkeypress = function(e) { if(e.which == 13) { zint_docalc(); } };
+	common: [
+		{ id: 'sigma', key: 'mean1.sigma', label: 'Population standard deviation, <i>&sigma;</i>', name: 'the population standard deviation',
+			rule: { test: function (v) { return v > 0; }, text: 'greater than 0' } },
+		{ id: 'c', level: true, key: 'mean1.c', name: 'the confidence level', label: 'Other level <small>(95 or .95)</small>',
+			normalize: function (v) { return v > 1 ? v / 100 : v; },
+			rule: { test: function (v) { return v > 0 && v < 1; }, text: 'a percentage between 0 and 100 (such as 95 or .95)' } }
+	],
 
-var zint_stdev = zint_board.create('input', [0.5, 8, '', '<i>&sigma;</i> = '], inputParam);
-zint_stdev.rendNodeInput.onkeypress = function(e) { if(e.which == 13) { zint_docalc(); } };
+	// With a frequency list, n is the SUM of the frequencies.
+	fromLists: function (x, f) {
+		var s = StatCalcs.sampleSummary(x, f);
+		if (!(s.n >= 1)) { throw new Error('The sample size is ' + s.n + '. At least 1 value is needed.'); }
+		return { mean: s.mean, n: s.n };
+	},
 
-var zint_n = zint_board.create('input', [0.5, 7, '', '<i>n</i> = '], inputParam);
-zint_n.rendNodeInput.onkeypress = function(e) { if(e.which == 13) { zint_docalc(); } };
-
-var zint_list = zint_board.create('input', [0.5, 6, 'L1', 'List: '], inputParam);
-zint_list.setAttribute( { disabled: true, strokeColor: 'lightgray' });
-zint_list.rendNodeInput.onkeypress = function(e) { if(e.which == 13) { zint_docalc(); } };
-
-var zint_c = zint_board.create('input', [0.5, 5, '', '<i>c</i> = '], inputParam);
-zint_c.rendNodeInput.onkeypress = function(e) { if(e.which == 13) { zint_docalc(); } };
-
-var zint_interval = zint_board.create('text', [0.5, 4, ''], textParam);
-
-var zint_cb_stats = JSXCheckbox(zint_board, 6, 8, 'Input from Stats', true,
-	function() {
-		setCheckbox(zint_cb_stats, true);
-		setCheckbox(zint_cb_data, false);
-		zint_list.setAttribute({ disabled: true, strokeColor: 'lightgray' });
-		zint_mean.setAttribute({ disabled: false, strokeColor: 'black' });
-		zint_n.setAttribute({ disabled: false, strokeColor: 'black' });
-	}, { fontSize: 18, frozen: true, anchorY: 'top'});
-
-var zint_cb_data = JSXCheckbox(zint_board, 6, 7, 'Input from Data', false,
-	function() {
-		setCheckbox(zint_cb_stats, false);
-		setCheckbox(zint_cb_data, true);
-		zint_list.setAttribute({ disabled: false, strokeColor: 'black' });
-		zint_mean.setAttribute({ disabled: true, strokeColor: 'lightgray' });
-		zint_n.setAttribute({ disabled: true, strokeColor: 'lightgray' });
-	}, { fontSize: 18, anchorY: 'top', frozen: true });
-
-var zint_calculate = zint_board.create('button', [6, 6, 'Calculate',
-	function() { zint_docalc(); }], buttonParam);
-
-function zint_docalc() {
-
-	var c = evalstr(zint_c.rendNodeInput.value);
-	var stdev = evalstr(zint_stdev.rendNodeInput.value);
-	var n = NaN, mean = NaN;
-	var listerror = false;
-
-	if(zint_cb_stats.Value()) {
-		n = evalstr(zint_n.rendNodeInput.value);
-		mean = evalstr(zint_mean.rendNodeInput.value);
-	} else {
-		var list = zint_list.rendNodeInput.value;
-		if (list.includes(',')) {
-			var lists = list.split(',');
-			var xdata = getRawData(getListByName(lists[0]));
-			var fdata = getRawData(getListByName(lists[1]));
-			if (xdata !== undefined && fdata !== undefined) {
-				n = stats.wn(xdata, fdata);   // with frequencies, n is the SUM of the frequencies
-				mean = stats.wmean(xdata, fdata);
-			} else {
-				listerror = true;
-			}
-		} else {
-			xdata = getRawData(getListByName(list));
-			if (xdata !== undefined) {
-				mean = stats.mean(xdata);
-				n = xdata.length;
-			} else {
-				listerror = true;
-			}
-		}
+	compute: function (v) {
+		var r = StatCalcs.meanInterval({ mean: v.mean, spread: v.sigma, n: v.n, c: v.c });
+		var level = StatCalcs.formatLevel(v.c);
+		return {
+			rows: [
+				{ label: 'Confidence interval',                          plain: 'Interval', value: '(' + StatCalcs.formatNumber(r.lower) + ', ' + StatCalcs.formatNumber(r.upper) + ')' },
+				{ label: 'Critical value, <i>z<sub>c</sub></i>',        plain: 'zc',       value: StatCalcs.formatNumber(r.crit) },
+				{ label: 'Margin of error, <i>E</i>',                    plain: 'E',        value: StatCalcs.formatNumber(r.me) },
+				{ label: 'Confidence level',                             plain: 'Level',    value: level },
+				{ label: 'Sample mean, <i>x&#772;</i>',                  plain: 'x\u0304',  value: StatCalcs.formatNumber(v.mean) },
+				{ label: 'Population standard deviation, <i>&sigma;</i>', plain: '\u03c3',  value: StatCalcs.formatNumber(v.sigma) },
+				{ label: 'Sample size, <i>n</i>',                        plain: 'n',        value: String(v.n) }
+			]
+		};
 	}
-
-	if (isNaN(c) || isNaN(n) || isNaN(mean) || isNaN(stdev)) {
-		if (listerror) {
-			zint_interval.setText('One of your lists was not found,<br/>&nbsp;&nbsp;&nbsp;try using L1 or L2 as the name of your lists.');
-		} else {
-			zint_interval.setText('Oops! All inupt values must be either numeric or<br/>'
-				+ '&nbsp;&nbsp;&nbsp;mathematical expressions that evalaute to numbers.<br/><br/>'
-				+ 'One or more value is either missing or invalid.');
-		}
-	} else if (n <= 0) {
-		zint_interval.setText('Oops! The sample size, <i>n</i>, must be greater than zero.');
-	} else if ((c < 0) || (c >= 1)) {
-		zint_interval.setText('Oops! The level of confidence, <i>c</i>, must be a value<br/>'
-			+ '&nbsp;&nbsp;&nbsp; greater than or equal to zero and less than one.');
-	} else {
-
-		var z = Math.abs(jStat.normal.inv((1 - c) / 2, 0, 1));
-		var me = z * stdev / sqrt(n);
-		var lb = mean - me;
-		var ub = mean + me;
-
-		zint_interval.setText(
-			'(' + round(lb, PRECISION) + ', '
-			+ round(ub, PRECISION) + ')<br/>'
-			+ 'z<sub>c</sub> = ' + round(z, PRECISION) + '<br/>'
-			+ 'E = ' + round(me, PRECISION) + '<br/><br/>'
-			+ 'x&#772; = ' + round(mean, PRECISION) + '<br/>'
-			+ '&sigma; = ' + round(stdev, PRECISION) + '<br/>'
-			+ 'n = ' + n);
-	}
-}
+});

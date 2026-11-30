@@ -1,101 +1,72 @@
 //////////////////////////////////////////////////////////////////////////////
-// Test for Two Proportions
+// Z Test of Two Proportions
+//
+// Described rather than drawn: see statscalc/stat_page.js for what each part does.
 //////////////////////////////////////////////////////////////////////////////
 
-var ptest2_board = JXG.JSXGraph.initBoard('prop-test_2samp', {
-		boundingbox: [0,10,10,0],
-      	showCopyright: false,
-      	showNavigation: false,
-		keepaspectratio: false,
-		axis: false,
-		zoom: {
-			factorX: 1.25,
-			factorY: 1.25,
-			wheel: false,
-			needshift: false,
-			eps: 0.1,
-				enabled: false
-		  },
-		pan: {
-			enabled: false
-		},
-    	keyboard: {
-        	enabled: false
-    	}
-    });
+StatPage.create({
+	id: 'prop-test_2samp',
+	title: 'Z Test of Two Proportions',
+	group: 'prop2',
 
-var ptest2_alt = ptest2_board.create('text', [0.5, 9, 'Alternative Hypothesis:'], textParam);
+	hypotheses: { parameter: '<i>p</i><sub>1</sub>', compareTo: '<i>p</i><sub>2</sub>', plain: 'p1', plainCompareTo: 'p2' },
 
-var ptest2_cb_ne = JSXCheckbox(ptest2_board, 4, 9, '&ne;', true,
-	function() {
-		setCheckbox(ptest2_cb_ne, true);
-		setCheckbox(ptest2_cb_lt, false);
-		setCheckbox(ptest2_cb_gt, false);
-	}, { fontSize: 18, frozen: true, anchorY: 'top'});
-
-var ptest2_cb_lt = JSXCheckbox(ptest2_board, 5, 9, '&lt;', false,
-	function() {
-		setCheckbox(ptest2_cb_ne, false);
-		setCheckbox(ptest2_cb_lt, true);
-		setCheckbox(ptest2_cb_gt, false);
-	}, { fontSize: 18, frozen: true, anchorY: 'top'});
-
-var ptest2_cb_gt = JSXCheckbox(ptest2_board, 6, 9, '&gt;', false,
-	function() {
-		setCheckbox(ptest2_cb_ne, false);
-		setCheckbox(ptest2_cb_lt, false);
-		setCheckbox(ptest2_cb_gt, true);
-	}, { fontSize: 18, frozen: true, anchorY: 'top'});
-
-var ptest2_x1 = ptest2_board.create('input', [0.5, 8, '', '<i>x<sub>1</sub></i> = '], inputParam);
-ptest2_x1.rendNodeInput.onkeypress = function(e) { if(e.which == 13) { ptest2_docalc(); } };
-
-var ptest2_n1 = ptest2_board.create('input', [0.5, 7, '', '<i>n<sub>1</sub></i> = '], inputParam);
-ptest2_n1.rendNodeInput.onkeypress = function(e) { if(e.which == 13) { ptest2_docalc(); } };
-
-var ptest2_x2 = ptest2_board.create('input', [5.5, 8, '', '<i>x<sub>2</sub></i> = '], inputParam);
-ptest2_x2.rendNodeInput.onkeypress = function(e) { if(e.which == 13) { ptest2_docalc(); } };
-
-var ptest2_n2 = ptest2_board.create('input', [5.5, 7, '', '<i>n<sub>2</sub></i> = '], inputParam);
-ptest2_n2.rendNodeInput.onkeypress = function(e) { if(e.which == 13) { ptest2_docalc(); } };
-
-var ptest2_output = ptest2_board.create('text', [1, 5, ''], textParam);
-
-var ptest2_calculate = ptest2_board.create('button', [7, 6, 'Calculate',
-	function() { ptest2_docalc(); }], buttonParam);
-
-function ptest2_docalc() {
-
-	var x1 = evalstr(ptest2_x1.rendNodeInput.value);
-	var n1 = evalstr(ptest2_n1.rendNodeInput.value);
-	var x2 = evalstr(ptest2_x2.rendNodeInput.value);
-	var n2 = evalstr(ptest2_n2.rendNodeInput.value);
-
-	if (isNaN(x1) || isNaN(n1) || isNaN(x2) || isNaN(n2)) {
-		ptest2_output.setText('One or more input variables is blank or invalid.<br/>&nbsp;&nbsp;&nbsp;Please check your input.');
-	} else if (n1 < 0 || n2 < 0) {
-		ptest2_output.setText('Oops! The sample sizes must be<br/>&nbsp;&nbsp;&nbsp;greater than or equal to zero.');
-	} else if (x1 > n1 || x2 > n2) {
-		ptest2_output.setText('Oops! The sample sizes must be<br/>&nbsp;&nbsp;&nbsp;greater than or equal<br/>&nbsp;&nbsp;&nbsp;to the values of <i>x</i>.');
-	} else {
-
-		var p1 = x1 / n1;
-		var p2 = x2 / n2;
-
-		var p = (x1 + x2) / (n1 + n2);
-		var z = (p1 - p2) / sqrt( p * (1 - p) / n1 + p * (1 - p) / n2 );;
-
-		if(isChecked(ptest2_cb_ne)) {
-			p = 2 * jStat.normal.cdf(-Math.abs(z), 0, 1);
-		} else if(isChecked(ptest2_cb_lt)) {
-			p = jStat.normal.cdf(z, 0, 1);
-		} else if(ptest2_cb_gt.Value()) {
-			p = 1 - jStat.normal.cdf(z, 0, 1);
+	modes: [
+		{
+			id: 'summary', short: 'Summary statistics', label: 'Summary statistics',
+			groups: [
+				{ title: 'Sample 1', fields: [
+						{ id: 'x1', key: 'prop2.x1', label: 'Number of successes, <i>x</i><sub>1</sub>', name: 'the number of successes in sample 1', integer: true,
+							rule: { test: function (v) { return v >= 0; }, text: '0 or greater' } },
+						{ id: 'n1', key: 'prop2.n1', label: 'Sample size, <i>n</i><sub>1</sub>', name: 'the size of sample 1', integer: true,
+							rule: { test: function (v) { return v >= 1; }, text: 'at least 1' } }
+					] },
+				{ title: 'Sample 2', fields: [
+						{ id: 'x2', key: 'prop2.x2', label: 'Number of successes, <i>x</i><sub>2</sub>', name: 'the number of successes in sample 2', integer: true,
+							rule: { test: function (v) { return v >= 0; }, text: '0 or greater' } },
+						{ id: 'n2', key: 'prop2.n2', label: 'Sample size, <i>n</i><sub>2</sub>', name: 'the size of sample 2', integer: true,
+							rule: { test: function (v) { return v >= 1; }, text: 'at least 1' } }
+					] }
+			]
 		}
+	],
 
-		ptest2_output.setText(
-			'<i>z</i> = ' + round(z, PRECISION)
-			+ '<br/><i>p</i>-value = ' + round(p, PRECISION));
+	// x cannot be more than n.  (Each entry has already been checked on its own.)
+	validate: function (v) {
+		var bad = [];
+		[1, 2].forEach(function (i) {
+			if (v['x' + i] > v['n' + i]) {
+				bad.push({ id: 'x' + i, message: 'The number of successes in sample ' + i + ' cannot be more than its sample size (' + v['n' + i] + ').' });
+			}
+		});
+		return bad;
+	},
+
+	alpha: { key: 'prop2.alpha' },     // optional significance level: draws the rejection region
+
+
+	compute: function (v, alt) {
+		var r = StatCalcs.zTestTwoProps({ x1: v.x1, n1: v.n1, x2: v.x2, n2: v.n2, alt: alt });
+		var pText = StatCalcs.formatP(r.p);
+
+		return {
+			rows: [
+				{ label: 'Test statistic, <i>z</i>', plain: 'z', value: StatCalcs.formatNumber(r.z) },
+				{ label: '<i>p</i>-value', plain: 'p-value', value: pText },
+				{ label: 'Sample proportion, <i>p&#770;</i><sub>1</sub>', plain: 'p\u03021', value: StatCalcs.formatNumber(r.ph1) },
+				{ label: 'Sample proportion, <i>p&#770;</i><sub>2</sub>', plain: 'p\u03022', value: StatCalcs.formatNumber(r.ph2) },
+				{ label: 'Combined proportion, <i>p&#770;</i>', plain: 'p\u0302', value: StatCalcs.formatNumber(r.pooled) },
+				{ label: 'Number of successes, <i>x</i><sub>1</sub>', plain: 'x1', value: String(v.x1) },
+				{ label: 'Sample size, <i>n</i><sub>1</sub>', plain: 'n1', value: String(v.n1) },
+				{ label: 'Number of successes, <i>x</i><sub>2</sub>', plain: 'x2', value: String(v.x2) },
+				{ label: 'Sample size, <i>n</i><sub>2</sub>', plain: 'n2', value: String(v.n2) }
+			],
+			graph: StatGraph.testSpec({
+				pdf: function (x) { return jStat.normal.pdf(x, 0, 1); },
+				stat: r.z, alt: alt, axisLabel: 'z', pText: pText,
+				reject: v.alpha === undefined ? null : { alphaText: String(round(v.alpha, 6)), bounds: StatCalcs.rejectionBounds(function (q) { return jStat.normal.inv(q, 0, 1); }, v.alpha, alt) },
+				title: 'Standard normal distribution'
+			})
+		};
 	}
-
-}
+});

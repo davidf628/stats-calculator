@@ -45,6 +45,7 @@ var StatPage = (function () {
 		if (v === null) { return { error: 'Enter ' + spec.name + '.' }; }
 		if (isNaN(v)) { return { error: cap(spec.name) + ' must be a number.' }; }
 		if (spec.integer && Math.floor(v) !== v) { return { error: cap(spec.name) + ' must be a whole number.' }; }
+		if (spec.normalize) { v = spec.normalize(v); }
 		if (spec.rule && !spec.rule.test(v)) { return { error: cap(spec.name) + ' must be ' + spec.rule.text + '.' }; }
 		return { value: v };
 	}
@@ -80,16 +81,22 @@ var StatPage = (function () {
 
 		if (cfg.hypotheses) {
 			var hy = cfg.hypotheses;
-			h += '<fieldset class="stat-fieldset"><legend>Hypotheses</legend>'
-				+ '<div class="hyp-line"><label for="' + p + hy.nullField.id + '" class="hyp-text">H<sub>0</sub>: ' + hy.parameter + ' =</label>'
-				+ '<input type="text" id="' + p + hy.nullField.id + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" class="hyp-input">'
-				+ '<span class="sr-only"> (null hypothesis value)</span></div>'
-				+ '<div class="field-error" id="' + p + hy.nullField.id + '-error" hidden></div>'
-				+ '<div class="hyp-line"><span class="hyp-text" id="' + p + 'alt-label">H<sub>a</sub>: ' + hy.parameter + '</span>'
+			h += '<fieldset class="stat-fieldset"><legend>Hypotheses</legend>';
+			if (hy.nullField) {
+				h += '<div class="hyp-line"><label for="' + p + hy.nullField.id + '" class="hyp-text">H<sub>0</sub>: ' + hy.parameter + ' =</label>'
+					+ '<input type="text" id="' + p + hy.nullField.id + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" class="hyp-input">'
+					+ '<span class="sr-only"> (null hypothesis value)</span></div>'
+					+ '<div class="field-error" id="' + p + hy.nullField.id + '-error" hidden></div>';
+			} else {
+				// comparing two parameters (H0: mu1 = mu2): nothing to type
+				h += '<div class="hyp-line"><span class="hyp-text">H<sub>0</sub>: ' + hy.parameter + ' = ' + hy.compareTo + '</span></div>';
+			}
+			h += ''
+				+ '<div class="hyp-line"><span class="hyp-text" id="' + p + 'alt-label">H<sub>1</sub>: ' + hy.parameter + '</span>'
 				+ segmented(p + 'alt', p + 'alt-label', ['ne', 'lt', 'gt'].map(function (k) {
 					return { value: k, visible: ALT[k].symbol, name: ALT[k].name };
 				}), 'ne')
-				+ '<span class="hyp-text hyp-echo" id="' + p + 'echo" aria-hidden="true"></span></div>'
+				+ '<span class="hyp-text hyp-echo" id="' + p + 'echo" aria-hidden="true">' + (hy.nullField ? '' : hy.compareTo) + '</span></div>'
 				+ '</fieldset>';
 		}
 
@@ -102,17 +109,50 @@ var StatPage = (function () {
 
 		cfg.modes.forEach(function (m, i) {
 			h += '<div class="stat-fields" id="' + p + 'mode-' + m.id + '"' + (i ? ' hidden' : '') + '>';
-			if (m.fields) {
+			if (m.groups) {
+				m.groups.forEach(function (g) {
+					h += '<fieldset class="stat-group"><legend>' + g.title + '</legend><div class="stat-group-fields">';
+					g.fields.forEach(function (spec) { h += fieldHtml(p, spec); });
+					h += '</div></fieldset>';
+				});
+			} else if (m.fields) {
 				m.fields.forEach(function (spec) { h += fieldHtml(p, spec); });
 			}
 			if (m.lists) {
-				h += '<div class="field"><label for="' + p + 'listx">Data list</label><select id="' + p + 'listx">' + listOptions(false) + '</select></div>';
-				if (m.lists.frequency) {
-					h += '<div class="field"><label for="' + p + 'listf">Frequency list <small>(optional)</small></label><select id="' + p + 'listf">' + listOptions(true) + '</select></div>';
-				}
+				var sets = (m.lists.samples === 2) ? [['', 'Sample 1 '], ['2', 'Sample 2 ']] : [['', '']];
+				sets.forEach(function (st) {
+					var inner = '<div class="field"><label for="' + p + 'listx' + st[0] + '">' + (st[1] ? 'Data list' : 'Data list') + '</label><select id="' + p + 'listx' + st[0] + '">' + listOptions(false) + '</select></div>';
+					if (m.lists.frequency) {
+						inner += '<div class="field"><label for="' + p + 'listf' + st[0] + '">Frequency list <small>(optional)</small></label><select id="' + p + 'listf' + st[0] + '">' + listOptions(true) + '</select></div>';
+					}
+					h += st[1] ? '<fieldset class="stat-group"><legend>' + st[1].trim() + '</legend><div class="stat-group-fields">' + inner + '</div></fieldset>' : inner;
+				});
 			}
 			h += '</div>';
 		});
+
+		if (cfg.common) {
+			h += '<div class="stat-fields">';
+			cfg.common.forEach(function (spec) {
+				if (spec.level) {
+					h += '<div class="field"><label for="' + p + 'levelsel">Confidence level</label><select id="' + p + 'levelsel">'
+						+ '<option value="0.9">90%</option><option value="0.95" selected>95%</option><option value="0.99">99%</option><option value="other">Other&hellip;</option></select></div>'
+						+ '<div class="level-other" id="' + p + 'levelother" hidden>' + fieldHtml(p, spec) + '</div>';
+				} else {
+					h += fieldHtml(p, spec);
+				}
+			});
+			h += '</div>';
+		}
+
+		(cfg.options || []).forEach(function (o) {
+			h += '<div class="option-line"><label class="check-line"><input type="checkbox" id="' + p + o.id + '"> <span>' + o.label + '</span></label></div>';
+		});
+
+		if (cfg.alpha) {
+			h += '<details class="alpha-opt" id="' + p + 'alphabox"><summary>Show rejection region on graph (optional)</summary>'
+				+ fieldHtml(p, { id: 'alpha', label: 'Significance level, <i>&alpha;</i> <small>(.05 or 5)</small>' }) + '</details>';
+		}
 
 		h += '<div class="stat-buttons"><button type="submit" class="btn">Calculate</button>'
 			+ '<button type="button" class="btn-secondary" id="' + p + 'clear">Clear</button></div>'
@@ -133,6 +173,9 @@ var StatPage = (function () {
 	// ------------------------------------------------------------ the behavior
 
 	function create(cfg) {
+		cfg.modes.forEach(function (m) {
+			if (m.groups && !m.fields) { m.fields = []; m.groups.forEach(function (g) { g.fields.forEach(function (f) { m.fields.push(f); }); }); }
+		});
 		var root = document.getElementById(cfg.id);
 		var p = cfg.id + '-';
 		root.innerHTML = buildHtml(cfg);
@@ -156,6 +199,7 @@ var StatPage = (function () {
 		function addSelect(suffix, key, dflt) {
 			var el = $(suffix);
 			if (!el) { return; }
+			el.value = dflt;                        // e.g. sample 2 starts on L2
 			controls.push({ key: key, el: el, read: function () { return el.value; }, write: function (v) { el.value = v; }, reset: function () { el.value = dflt; } });
 		}
 		function addRadios(name, key, dflt) {
@@ -170,12 +214,27 @@ var StatPage = (function () {
 		}
 
 		var textSpecs = [];
-		if (cfg.hypotheses) { textSpecs.push({ spec: cfg.hypotheses.nullField, isNull: true }); }
+		if (cfg.hypotheses && cfg.hypotheses.nullField) { textSpecs.push({ spec: cfg.hypotheses.nullField, isNull: true }); }
 		cfg.modes.forEach(function (m) { (m.fields || []).forEach(function (f) { textSpecs.push({ spec: f }); }); });
+		(cfg.common || []).forEach(function (f) { textSpecs.push({ spec: f, always: true, level: !!f.level }); });
+		if (cfg.alpha) {
+			textSpecs.push({ spec: {
+				id: 'alpha', key: cfg.alpha.key, name: 'the significance level', optional: true,
+				normalize: function (v) { return v > 1 ? v / 100 : v; },
+				rule: { test: function (v) { return v > 0 && v < 1; }, text: 'between 0 and 1 (or a percentage such as 5)' }
+			}, always: true });
+		}
 		textSpecs.forEach(function (t) { addText(t.spec, t.spec.key || (cfg.id + '.' + t.spec.id)); });
 		if (cfg.hypotheses) { addRadios('alt', cfg.id + '.alt', 'ne'); }
 		if (cfg.modes.length > 1) { addRadios('mode', cfg.group + '.mode', cfg.modes[0].id); }
+		addSelect('levelsel', cfg.group + '.levelsel', '0.95');
 		addSelect('listx', cfg.group + '.listx', 'L1');
+		addSelect('listx2', cfg.group + '.listx2', 'L2');
+		addSelect('listf2', cfg.group + '.listf2', '');
+		(cfg.options || []).forEach(function (o) {
+			var el = $(o.id);
+			controls.push({ key: o.key, el: el, read: function () { return el.checked ? '1' : '0'; }, write: function (v) { el.checked = (v === '1'); }, reset: function () { el.checked = false; } });
+		});
 		addSelect('listf', cfg.group + '.listf', '');
 
 		function currentMode() {
@@ -191,10 +250,13 @@ var StatPage = (function () {
 		function applyMode() {
 			var mode = currentMode();
 			cfg.modes.forEach(function (m) { $('mode-' + m.id).hidden = (m.id !== mode); });
+			if (cfg.alpha && $('alpha').value.trim() !== '') { $('alphabox').open = true; }
+			var ls = $('levelsel');
+			if (ls) { $('levelother').hidden = (ls.value !== 'other'); }
 		}
 
 		function updateEcho() {
-			if (!cfg.hypotheses) { return; }
+			if (!cfg.hypotheses || !cfg.hypotheses.nullField) { return; }
 			var text = $(cfg.hypotheses.nullField.id).value.trim();
 			$('echo').innerHTML = text === '' ? '<span class="echo-placeholder">' + cfg.hypotheses.parameter + '<sub>0</sub></span>' : '';
 			if (text !== '') { $('echo').textContent = text; }
@@ -233,6 +295,23 @@ var StatPage = (function () {
 
 		// ---- reading the form ------------------------------------------------
 
+		// Read one data list (and its optional frequency list) from the List Editor.
+		function readSample(xName, fName) {
+			var x = readListValues(xName);
+			if (x.length === 0) { throw new Error('List ' + xName + ' is empty. Enter your data in the List Editor first.'); }
+			var f = null;
+			if (fName) {
+				f = readListValues(fName);
+				if (f.length !== x.length) {
+					throw new Error('List ' + xName + ' has ' + x.length + ' values but frequency list ' + fName + ' has ' + f.length + '. They must be the same length.');
+				}
+				for (var i = 0; i < f.length; i++) {
+					if (f[i] < 0 || Math.floor(f[i]) !== f[i]) { throw new Error('Frequencies in ' + fName + ' must be whole numbers, 0 or greater.'); }
+				}
+			}
+			return { x: x, f: f, xName: xName, fName: fName };
+		}
+
 		function collect() {
 			var values = {}, problems = 0, firstBad = null;
 			var mode = currentMode();
@@ -240,8 +319,11 @@ var StatPage = (function () {
 
 			textSpecs.forEach(function (t) {
 				var spec = t.spec;
-				var inActiveMode = t.isNull || cfg.modes.some(function (m) { return m.id === mode && m.fields && m.fields.indexOf(spec) >= 0; });
+				var inActiveMode;
+				if (t.level) { inActiveMode = ($('levelsel').value === 'other'); }
+				else { inActiveMode = t.isNull || t.always || cfg.modes.some(function (m) { return m.id === mode && m.fields && m.fields.indexOf(spec) >= 0; }); }
 				if (!inActiveMode) { return; }
+				if (spec.optional && $(spec.id).value.trim() === '') { return; }
 				var r = checkField(spec, $(spec.id).value);
 				if (r.error) {
 					setFieldError(spec, r.error); problems++;
@@ -258,21 +340,36 @@ var StatPage = (function () {
 				return null;
 			}
 
-			if (mode !== 'summary' && cfg.fromLists) {
-				var xName = $('listx').value, fEl = $('listf'), fName = fEl ? fEl.value : '';
-				var x = readListValues(xName);
-				if (x.length === 0) { throw new Error('List ' + xName + ' is empty. Enter your data in the List Editor first.'); }
-				var f = null;
-				if (fName) {
-					f = readListValues(fName);
-					if (f.length !== x.length) {
-						throw new Error('List ' + xName + ' has ' + x.length + ' values but frequency list ' + fName + ' has ' + f.length + '. They must be the same length.');
-					}
-					for (var i = 0; i < f.length; i++) {
-						if (f[i] < 0 || Math.floor(f[i]) !== f[i]) { throw new Error('Frequencies in ' + fName + ' must be whole numbers, 0 or greater.'); }
-					}
+			if (cfg.validate) {                       // checks that involve more than one entry
+				var bad = cfg.validate(values, mode) || [];
+				if (bad.length) {
+					bad.forEach(function (b) {
+						var tt = textSpecs.filter(function (t) { return t.spec.id === b.id; })[0];
+						setFieldError(tt.spec, b.message);
+						if (!firstBad) { firstBad = $(b.id); }
+					});
+					errorBox.textContent = bad.length === 1 ? 'Please correct the entry marked below.' : 'Please correct the ' + bad.length + ' entries marked below.';
+					errorBox.hidden = false;
+					firstBad.focus();
+					return null;
 				}
-				var derived = cfg.fromLists(x, f, xName, fName);
+			}
+			(cfg.options || []).forEach(function (o) { values[o.id] = $(o.id).checked; });
+
+			var lsel = $('levelsel');
+			if (lsel && lsel.value !== 'other') { values.c = Number(lsel.value); }
+
+			if (mode !== 'summary' && cfg.fromLists) {
+				var lm = cfg.modes.filter(function (m) { return m.id === mode; })[0];
+				var derived;
+				if (lm.lists && lm.lists.samples === 2) {
+					var s1 = readSample($('listx').value, $('listf') ? $('listf').value : '');
+					var s2 = readSample($('listx2').value, $('listf2') ? $('listf2').value : '');
+					derived = cfg.fromLists([s1, s2]);
+				} else {
+					var s = readSample($('listx').value, $('listf') ? $('listf').value : '');
+					derived = cfg.fromLists(s.x, s.f, s.xName, s.fName);
+				}
 				for (var k in derived) { values[k] = derived[k]; }
 			}
 			return values;
@@ -282,10 +379,16 @@ var StatPage = (function () {
 
 		function hypothesisText(values, alt) {
 			var hy = cfg.hypotheses;
+			if (!hy.nullField) {
+				return {
+					html: 'H<sub>0</sub>: ' + hy.parameter + ' = ' + hy.compareTo + ' &nbsp;&nbsp; H<sub>1</sub>: ' + hy.parameter + ' ' + ALT[alt].symbol + ' ' + hy.compareTo,
+					plain: ['H0: ' + hy.plain + ' = ' + hy.plainCompareTo, 'H1: ' + hy.plain + ' ' + ALT[alt].plain + ' ' + hy.plainCompareTo]
+				};
+			}
 			var nullText = StatCalcs.formatNumber(values[hy.nullField.id]);
 			return {
-				html: 'H<sub>0</sub>: ' + hy.parameter + ' = ' + nullText + ' &nbsp;&nbsp; H<sub>a</sub>: ' + hy.parameter + ' ' + ALT[alt].symbol + ' ' + nullText,
-				plain: ['H0: ' + hy.plain + ' = ' + nullText, 'Ha: ' + hy.plain + ' ' + ALT[alt].plain + ' ' + nullText]
+				html: 'H<sub>0</sub>: ' + hy.parameter + ' = ' + nullText + ' &nbsp;&nbsp; H<sub>1</sub>: ' + hy.parameter + ' ' + ALT[alt].symbol + ' ' + nullText,
+				plain: ['H0: ' + hy.plain + ' = ' + nullText, 'H1: ' + hy.plain + ' ' + ALT[alt].plain + ' ' + nullText]
 			};
 		}
 
@@ -383,6 +486,7 @@ var StatPage = (function () {
 		$('clear').addEventListener('click', function () {
 			controls.forEach(function (c) { c.reset(); drop(c.key); });
 			applyMode(); updateEcho(); clearFieldErrors(); hideResults();
+			if (cfg.alpha) { $('alphabox').open = false; }
 			var first = form.querySelector('input[type="text"]');
 			if (first) { first.focus(); }
 		});

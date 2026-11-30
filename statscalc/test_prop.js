@@ -1,93 +1,57 @@
 //////////////////////////////////////////////////////////////////////////////
-// Test for a Proportion
+// Z Test of a Proportion
+//
+// Described rather than drawn: see statscalc/stat_page.js for what each part does.
 //////////////////////////////////////////////////////////////////////////////
 
-var ptest_board = JXG.JSXGraph.initBoard('prop-test', {
-		boundingbox: [0,10,10,0],
-      	showCopyright: false,
-      	showNavigation: false,
-		keepaspectratio: false,
-		axis: false,
-		zoom: {
-			factorX: 1.25,
-			factorY: 1.25,
-			wheel: false,
-			needshift: false,
-			eps: 0.1,
-				enabled: false
-		  },
-		pan: {
-			enabled: false
-		},
-    	keyboard: {
-        	enabled: false
-    	}
-    });
+StatPage.create({
+	id: 'prop-test',
+	title: 'Z Test of a Proportion',
+	group: 'prop1',
 
-var ptest_p = ptest_board.create('input', [0.5, 9, '', 'Null Hypothesis: <i>p</i> = '], inputParam);
-ptest_p.rendNodeInput.onkeypress = function(e) { if(e.which == 13) { ptest_docalc(); } };
+	hypotheses: {
+		parameter: '<i>p</i>',
+		plain: 'p',
+		nullField: { id: 'p0', key: 'prop1.p0', name: 'the null hypothesis value',
+			rule: { test: function (v) { return v > 0 && v < 1; }, text: 'between 0 and 1 (not 0 or 1)' } }
+	},
 
-var ptest_alt = ptest_board.create('text', [0.5, 8, 'Alternative Hypothesis:'], textParam);
-
-var ptest_cb_ne = JSXCheckbox(ptest_board, 4, 8, '&ne;', true,
-	function() {
-		setCheckbox(ptest_cb_ne, true);
-		setCheckbox(ptest_cb_lt, false);
-		setCheckbox(ptest_cb_gt, false);
-	}, { fontSize: 18, frozen: true, anchorY: 'top'});
-var ptest_cb_lt = JSXCheckbox(ptest_board, 5, 8, '&lt;', false,
-	function() {
-		setCheckbox(ptest_cb_ne, false);
-		setCheckbox(ptest_cb_lt, true);
-		setCheckbox(ptest_cb_gt, false);
-	}, { fontSize: 18, frozen: true, anchorY: 'top'});
-var ptest_cb_gt = JSXCheckbox(ptest_board, 6, 8, '&gt;', false,
-	function() {
-		setCheckbox(ptest_cb_ne, false);
-		setCheckbox(ptest_cb_lt, false);
-		setCheckbox(ptest_cb_gt, true);
-	}, { fontSize: 18, frozen: true, anchorY: 'top'});
-
-var ptest_x = ptest_board.create('input', [0.5, 7, '', '<i>x</i> = '], inputParam);
-ptest_x.rendNodeInput.onkeypress = function(e) { if(e.which == 13) { ptest_docalc(); } };
-
-var ptest_n = ptest_board.create('input', [0.5, 6, '', 'n = '], inputParam);
-ptest_n.rendNodeInput.onkeypress = function(e) { if(e.which == 13) { ptest_docalc(); } };
-
-var ptest_output = ptest_board.create('text', [1, 4.5, ''], textParam);
-
-var ptest_calculate = ptest_board.create('button', [6, 6, 'Calculate',
-	function() { ptest_docalc(); }], buttonParam);
-
-function ptest_docalc() {
-
-	var p0 = evalstr(ptest_p.rendNodeInput.value);
-	var x = NaN, n = NaN, pval = NaN, phat = NaN;
-
-	n = evalstr(ptest_n.rendNodeInput.value);
-	x = evalstr(ptest_x.rendNodeInput.value);
-
-	if(isNaN(p0) || isNaN(x) || isNaN(n)) {
-		ptest_output.setText('One or more input variables is blank or invalid.<br/>&nbsp;&nbsp;&nbsp;Please check your input.');
-	} else if(x > n) {
-		ptest_output.setText("Oops! The sample size, <i>n</i>, must be larger than <i>x</i>.");
-	} else {
-
-		phat = x / n;
-
-		var z = (phat - p0) / sqrt(p0 * (1 - p0) / n);
-
-		if(isChecked(ptest_cb_ne)) {
-			pval = 2 * jStat.normal.cdf(-Math.abs(z), 0, 1);
-		} else if(isChecked(ptest_cb_lt)) {
-			pval = jStat.normal.cdf(z, 0, 1);
-		} else {
-			pval = 1 - jStat.normal.cdf(z, 0, 1);
+	modes: [
+		{
+			id: 'summary', short: 'Summary statistics', label: 'Summary statistics',
+			fields: [
+				{ id: 'x', key: 'prop1.x', label: 'Number of successes, <i>x</i>', name: 'the number of successes', integer: true,
+					rule: { test: function (v) { return v >= 0; }, text: '0 or greater' } },
+				{ id: 'n', key: 'prop1.n', label: 'Sample size, <i>n</i>', name: 'the sample size', integer: true,
+					rule: { test: function (v) { return v >= 1; }, text: 'at least 1' } }
+			]
 		}
+	],
 
-		ptest_output.setText(
-			'<i>p&#770;</i> = ' + round(phat, PRECISION) + '<br/><br/>'
-			+ '<i>z</i> = ' + round(z, PRECISION) + '<br/>'
-			+ '<i>p</i>-value = ' + round(pval, PRECISION));
+	// x cannot be more than n.  (Each entry has already been checked on its own.)
+	validate: function (v) {
+		return v.x > v.n ? [{ id: 'x', message: 'The number of successes cannot be more than the sample size (' + v.n + ').' }] : [];
+	},
+
+	alpha: { key: 'prop1.alpha' },     // optional significance level: draws the rejection region
+
+	compute: function (v, alt) {
+		var r = StatCalcs.zTestOneProp({ x: v.x, n: v.n, p0: v.p0, alt: alt });
+		var pText = StatCalcs.formatP(r.p);
+		return {
+			rows: [
+				{ label: 'Test statistic, <i>z</i>', plain: 'z', value: StatCalcs.formatNumber(r.z) },
+				{ label: '<i>p</i>-value', plain: 'p-value', value: pText },
+				{ label: 'Sample proportion, <i>p&#770;</i>', plain: 'p\u0302', value: StatCalcs.formatNumber(r.phat) },
+				{ label: 'Number of successes, <i>x</i>', plain: 'x', value: String(v.x) },
+				{ label: 'Sample size, <i>n</i>', plain: 'n', value: String(v.n) }
+			],
+			graph: StatGraph.testSpec({
+				pdf: function (x) { return jStat.normal.pdf(x, 0, 1); },
+				stat: r.z, alt: alt, axisLabel: 'z', pText: pText,
+				reject: v.alpha === undefined ? null : { alphaText: String(round(v.alpha, 6)), bounds: StatCalcs.rejectionBounds(function (q) { return jStat.normal.inv(q, 0, 1); }, v.alpha, alt) },
+				title: 'Standard normal distribution'
+			})
+		};
 	}
-}
+});
