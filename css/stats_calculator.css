@@ -811,3 +811,85 @@ details.alpha-opt summary { cursor: pointer; padding: 8px 0; font-weight: bold; 
 details.alpha-opt .field { max-width: 14rem; }
 .sg-axislabel { font-size: 14px; font-style: italic; fill: #000; }
 .sg-marker { stroke: #222; stroke-width: 2; stroke-dasharray: 5 4; }
+
+/* ---- Distribution pages (normal, and the others to come) ---- */
+.dist-params {
+	display: grid;
+	grid-template-columns: 1fr 1fr;      /* mean and standard deviation side by side, even on a phone */
+	gap: 0 12px;
+	align-items: end;                    /* the boxes line up even if one label wraps to two lines */
+}
+.dist-figure {
+	margin: 8px 0 4px;
+}
+.dist-graph {
+	width: 100%;
+	max-width: 760px;
+}
+.dg-svg {
+	display: block;
+	width: 100%;
+	height: auto;
+	touch-action: pan-y;                 /* the page still scrolls with a finger; the points below block it */
+	background: #fff;
+	border: 1px solid #c8c8c8;
+	border-radius: 6px;
+}
+.dg-curve { fill: none; stroke: #000; stroke-width: 2; }
+.dg-shade { fill: #005a9c; fill-opacity: 0.45; stroke: #005a9c; stroke-width: 1; }
+.dg-axis  { stroke: #000; stroke-width: 1.5; }
+.dg-tick  { stroke: #444; stroke-width: 1; }
+.dg-ticklabel { font-size: 13px; fill: #000; }
+.dg-handle { cursor: grab; touch-action: none; outline: none; }
+.dg-handle.dg-active { cursor: grabbing; }
+.dg-handle.dg-fixed { cursor: default; }
+.dg-hit  { fill: transparent; }          /* a big invisible circle: easy to grab with a finger */
+.dg-dot  { fill: #000; stroke: #fff; stroke-width: 2.5; }
+.dg-hline { stroke: #222; stroke-width: 2; stroke-dasharray: 5 4; }
+.dg-hlabel { font-size: 15px; font-weight: bold; fill: #000; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+.dg-handle:focus-visible .dg-dot { fill: #005a9c; stroke: #ffbf00; stroke-width: 4; }
+.dg-handle.dg-active .dg-dot { fill: #005a9c; }
+.dist-figure figcaption { margin: 6px 0 0; font-size: 1.05rem; }
+.dist-hint, .dist-key { margin: 4px 0 10px; font-size: 0.95rem; color: #333; }
+.dist-echo { margin: 10px 0 8px; font-size: 1.3rem; font-weight: bold; min-height: 1.6em; }
+.dist-values {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 12px;
+}
+.dist-values .field { flex: 1 1 8.5rem; min-width: 0; }
+/* Boxes the calculator fills in: clearly gray, so it is obvious where to type */
+.tool-panel input[type="text"].calc-box {
+	background: #d4d4d4;
+	border-color: #6b6b6b;
+	border-style: dashed;
+	color: #000;
+	cursor: default;
+}
+.tool-panel input[type="text"].calc-box:focus-visible {
+	outline: 3px solid #005a9c;
+}
+
+/* Find and Region side by side when there is room; Region drops underneath on a narrow screen */
+.dist-selectors {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 14px;
+}
+.dist-help {
+	margin: 12px 0 4px;
+	border: 1px solid #c8c8c8;
+	border-radius: 6px;
+	padding: 4px 12px;
+}
+.dist-help summary {
+	min-height: 44px;
+	display: flex;
+	align-items: center;
+	font-weight: bold;
+	cursor: pointer;
+}
+.dist-help ul { margin: 4px 0 12px; padding-left: 1.2rem; }
+.dist-help li { margin: 4px 0; }
+.dist-help .stat-buttons { margin: 8px 0; }
+.dist-help .dist-hint { margin-bottom: 10px; }

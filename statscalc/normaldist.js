@@ -1,610 +1,328 @@
-
-// Normal Distribution applet
-
-// Improvements:
+//////////////////////////////////////////////////////////////////////////////
+// Normal Distribution
 //
-// - When P(X>a) or P(X<b) modes are selected, show and hide the input boxes that are not needed
-//   for better clarity
-// - Provide error messages for clarity: put a message on top line of program to indicate error
-//   and let it disappear on keypress
-// - Provide help button for assistance
-// - Make label on the points larger for easier readability when being dragged
-// - Turn calculations into values in all input boxes
-
-let normal_board = JXG.JSXGraph.initBoard('standard_normal', {
-    boundingbox: [-4,0.48,4,-0.48],
-    showCopyright: false,
-    showNavigation: false,
-    keepaspectratio: false,
-    axis: false,
-    zoom: {
-        factorX: 1.25,
-        factorY: 1.25,
-        wheel: false,
-        needshift: false,
-        eps: 0.1,
-        enabled: false,
-    },
-    pan: {
-        enabled: false,
-    },
-    keyboard: {
-        enabled: false,
-    },
-    showScreenshot: {
-        enabled: true,
-    },
-});
-
-let normal = {
-    mean: 0,
-    stdev: 1,
-    x1: -2,
-    x2: 2,
-    n: 1,
-    probtype: 'BETWEEN',   // 'LEFT', 'RIGHT', 'BETWEEN'
-    functype: 'PROBABILITY',  // 'PROBABILITY', 'INVERSE'
-    prob: 0,
-}
-normal.prob = normal_cprob();
-        
-// This text area is for debugging purposes only and should only be enabled when testing
-//let normal_debug_data = normal_board.create('text', [-3.8, 0.45,
-//    function() {
-//        return `[mean]: ${normal.mean} [stdev]: ${normal.stdev} [x1]: ${normal.x1} [x2]: ${normal.x2} [prob]: ${normal.prob} [func]: ${normal.functype} [type]: ${normal.probtype}`;
-//    }], { frozen: true });
-
-
-// Helpful functions for converting x-values and z-scores
-function zScore(x) {
-    return (x - normal.mean) / (normal.stdev / sqrt(normal.n));
-}
-        
-function xValue(z) {
-    return normal.mean + z * (normal.stdev / sqrt(normal.n));
-}
-        
-// Create the normal distribution curve, and the axis with tick marks
-let normal_curve = normal_board.create('functiongraph', [
-    function(x) { 
-        return jStat.normal.pdf(x, normal.mean, normal.stdev / sqrt(normal.n)); 
-    }], curveParam);
-
-let normal_axis = normal_board.create('axis', [[0, 0], [1, 0]],	{ ticks: { visible: false } });
-
-let normal_ticks = [];
-let normal_axislabels = [];
-for (let i = -3; i <= 3; i++) {
-    normal_ticks[i + 3] = normal_board.create('segment', [[i,.01], [i,-0.01]], { color: 'grey', strokeWidth: 1, fixed: true, highlight: false });
-    normal_axislabels[i + 3] = normal_board.create('text', [i-.05, -0.02, i], { fixed: true, highlight: false });
-}
-
-// Create the shaded regions - we need one for between, left, and right-tail probabilities
-let shadedregionleft = normal_board.create('integral',
-[[ function() { return xValue(-10); }, function() { return normal.x2; }], normal_curve], shadeParam);
-shadedregionleft.setAttribute({ visible: false });
-
-let shadedregionright = normal_board.create('integral',
-[[ function() { return normal.x1; }, function() { return xValue(10); }], normal_curve], shadeParam);
-shadedregionright.setAttribute({ visible: false });
-
-let shadedregionbetween = normal_board.create('integral',
-[[ function() { return normal.x1; }, function() { return normal.x2; }], normal_curve], shadeParam);
-
-// Create the glider tools along the x-axis
-let normal_x1 = normal_board.create('glider', [-2, 0, normal_axis], { withLabel: false, color: 'black', snapToGrid: true, snapSizeX: 0.01 });
-normal_x1.on('drag',
-    function() {
-
-        update_normal_axis();
-
-        normal.x1 = normal_x1.X().toFixed(2);
-        normal_x1_input.set(normal.x1);
-        
-        normal.prob = normal_cprob();
-        normal_prob_input.set(normal.prob);
-    }
-);
-        
-let normal_x2 = normal_board.create('glider', [2, 0, normal_axis], { withLabel: false, color: 'black', snapToGrid: true, snapSizeX: 0.01 });
-normal_x2.on('drag',
-    function() {
-
-        update_normal_axis();
-
-        normal.x2 = normal_x2.X().toFixed(2);
-        normal_x2_input.set(normal.x2);
-
-        // This calculates the inverse normal in "BETWEEN" mode
-        if(normal.functype == 'INVERSE' && normal.probtype == 'BETWEEN') {
-            let old_z = zScore(normal.x2);
-            normal.x1 = xValue(-old_z).toFixed(2);
-            normal_x1.moveTo([normal.x1,0]);
-            normal_x1_input.set(normal.x1);
-        }
-
-        normal.prob = normal_cprob();
-        normal_prob_input.set(normal.prob);
-    }
-);
-       
-// Create input boxes for the normal parameters
-let normal_mean_input = normal_board.create('input', [1.4, 0.42, '0', '&mu; = '], inputParam);
-let normal_stdev_input = normal_board.create('input', [1.4, 0.34, '1', '&sigma; = '], inputParam);
-let normal_n_input = normal_board.create('input', [1.4, 0.26, '1', 'n = '], inputParam);
-normal_n_input.setAttribute( { visible: false });
-
-// Create checkboxes that allow the user to control the current operation mode
-let normal_cb_between = JSXCheckbox(normal_board, -3.6, -0.1, 'P(a < x < b)', true,
-    function() { normal_set_cb_between_active() }, { fontSize: 18, frozen: true });
-
-let normal_cb_left = JSXCheckbox(normal_board, -3.6, -0.16, 'P(x < b)', false,
-    function() { normal_set_cb_left_active() }, { fontSize: 18, frozen: true });
-
-let normal_cb_right = JSXCheckbox(normal_board, -3.6, -0.22, 'P(x > a)', false,
-    function() { normal_set_cb_right_active() }, { fontSize: 18, frozen: true });
-
-let normal_cb_area = JSXCheckbox(normal_board, 1, -0.1, 'Calculate Area', true,
-    function() { normal_set_cb_area_active() }, { fontSize: 18, frozen: true });
-
-let normal_cb_xvalue = JSXCheckbox(normal_board, 1, -0.16, 'Calculate x-Value', false,
-    function() { normal_set_cb_inverse_active() }, { fontSize: 18, frozen: true });
-
-// Create input boxes for normal values
-let normal_x1_input = normal_board.create('input', [-3.5, -0.32, '-2', 'P( '], inputParam);
-let normal_x2_input = normal_board.create('input', [-1.3, -0.32, '2', ' < <i>X</i> < '], inputParam);
-let normal_prob_input = normal_board.create('input', [1.3, -0.32, normal.prob, ') = '], inputParam);
-normal_prob_input.setAttribute( { disabled: true } );
-
-// Confirmation buttons
-let normal_calc = normal_board.create('button', [2.3, -0.4, 'Calculate', 
-    function() { 
-        normal_docalc();
-    }
-], buttonParam);
-
-let normal_copy_func = normal_board.create('button', [-3.5, -0.4, 'Copy Function',
-    function() { 
-        alert(normal_make_function() + ' copied to clipboard.');
-        navigator.clipboard.writeText(normal_make_function()); 
-    }
-], buttonParam);
-
-// Keyboard input handlers
-normal_key_handler = function(e) { 
-    if(e.which === 13 || e.which === 9) { 
-        normal_docalc(); 
-    }
-};
-
-normal_mean_input.rendNodeInput.onkeydown = function(e) { normal_key_handler(e); }
-normal_stdev_input.rendNodeInput.onkeydown = function(e) { normal_key_handler(e); };
-normal_n_input.rendNodeInput.onkeydown = function(e) { normal_key_handler(e); };
-normal_x1_input.rendNodeInput.onkeydown = function(e) { normal_key_handler(e); };
-normal_x2_input.rendNodeInput.onkeydown = function(e) { normal_key_handler(e) };
-normal_prob_input.rendNodeInput.onkeydown = function(e) { normal_key_handler(e) };
-
-// Make sure any movement a student makes updates the calculation
-normal_mean_input.rendNodeInput.addEventListener('focusout', function() { normal_docalc(); });
-normal_stdev_input.rendNodeInput.addEventListener('focusout', function() { normal_docalc(); });
-normal_n_input.rendNodeInput.addEventListener('focusout', function() { normal_docalc(); });
-normal_x1_input.rendNodeInput.addEventListener('focusout', function() { normal_docalc(); });
-normal_x2_input.rendNodeInput.addEventListener('focusout', function() { normal_docalc(); });
-normal_prob_input.rendNodeInput.addEventListener('focusout', function() { normal_docalc(); });
-
-// Functions that perform the behind-the-scene operations        
-function normal_docalc() {
-
-    update_normal_axis();
-
-    if(normal.functype === 'PROBABILITY') {
-
-        let tmp_x1 = evalstr(normal_x1_input.Value());
-        let tmp_x2 = evalstr(normal_x2_input.Value());
-
-        if(!isNaN(tmp_x1)) {
-            normal.x1 = tmp_x1;
-            normal_x1.moveTo([normal.x1, 0]);
-        }
-
-        if(!isNaN(tmp_x2)) {
-            normal.x2 = tmp_x2;
-            normal_x2.moveTo([normal.x2, 0]);
-        }
-
-        normal.prob = normal_cprob();
-        normal_prob_input.set(normal.prob);
-
-    } else if (normal.functype == 'INVERSE') {
-
-        let tmp_prob = evalstr(normal_prob_input.Value());
-
-        if (!isNaN(tmp_prob)) {
-            normal.prob = tmp_prob;
-        }
-
-        if(normal.probtype == 'LEFT') {
-            normal.x2 = jStat.normal.inv(normal.prob, normal.mean, normal.stdev);
-            normal_x2.moveTo([normal.x2, 0]);
-            normal_x2_input.set(normal.x2);
-        } else if(normal.probtype == 'RIGHT') {
-            normal.x1 = jStat.normal.inv(1 - normal.prob, normal.mean, normal.stdev);
-            normal_x1.moveTo([normal.x1, 0]);
-            normal_x1_input.set(normal.x1);
-        } else if(normal.probtype == 'BETWEEN') {
-            normal.x1 = jStat.normal.inv((1 - normal.prob) / 2, normal.mean, normal.stdev);
-            normal.x2 = jStat.normal.inv((1 + normal.prob) / 2, normal.mean, normal.stdev);
-            normal_x1.moveTo([normal.x1, 0]);
-            normal_x1_input.set(normal.x1);
-            normal_x2.moveTo([normal.x2, 0]);
-            normal_x2_input.set(normal.x2);
-        }
-    }
-    normal_board.update();
-}
-
-function update_normal_axis() {
-
-    // If a new mean and standard deviation are provided, then we need to:
-    //   - change the bounds on the x-axis
-    //   - set the global normal.mean and normal.stdev variables
-    //   - reset the positions of normal_x1 and normal_x2 on the x-axis so that they are accessible again
-
-    if (normal_params_updated()) {
-        // Save z-scores of current locations of x-axis points
-        let old_z1 = zScore(normal.x1);
-        let old_z2 = zScore(normal.x2);
-    
-        // Reset the mean and standard devaition global variables
-        let temp_mean = evalstr(normal_mean_input.Value());
-        let temp_stdev = evalstr(normal_stdev_input.Value());
-        let temp_n = evalstr(normal_n_input.Value());
-    
-        if (isFinite(temp_mean)) {
-            normal.mean = temp_mean;
-        }
-        if (isFinite(temp_stdev) && temp_stdev > 0) {
-            normal.stdev = temp_stdev;
-        }
-        if (isFinite(temp_n) && temp_n > 0) {
-            normal.n = temp_n;
-        }
-    
-        // Set the bounds on the x-axis
-        let x_min = xValue(-4);
-        let x_max = xValue(4);
-    
-        // Set the height of the display to allow just enough height for the peak
-        let y_min = (-0.4 / (normal.stdev / sqrt(normal.n))) * 1.2;
-        let y_max = (0.4 / (normal.stdev / sqrt(normal.n))) * 1.2;
-    
-        normal_board.setBoundingBox([x_min, y_max, x_max, y_min]);
-    
-        // Get the locations of the new glider points
-        normal.x1 = xValue(old_z1).toFixed(2);
-        normal.x2 = xValue(old_z2).toFixed(2);
-        normal_x1.moveTo([normal.x1, 0]);
-        normal_x2.moveTo([normal.x2, 0]);
-    
-        // Update the value of the glider points in the input boxes
-        normal_x1_input.set(normal.x1);
-        normal_x2_input.set(normal.x2);
-    
-        // Recalculate the probability
-        normal.prob = normal_cprob();
-        normal_prob_input.set(normal.prob);
-    
-        // Finally, update the axis labels
-        for(let i = -3; i <= 3; i++) {
-            normal_ticks[i + 3].point1.moveTo([xValue(i), 0.02 * y_max]);
-            normal_ticks[i + 3].point2.moveTo([xValue(i), -0.02 * y_max]);
-            normal_axislabels[i + 3].setText(xValue(i));
-            normal_axislabels[i + 3].setCoords([xValue(i), -0.06 * y_max]);
-        }
-        
-    }
-
-}
-        
-function normal_set_cb_between_active() {
-
-    normal.probtype = 'BETWEEN';
-
-    // Update the checkboxes
-    setCheckbox(normal_cb_between, true);
-    setCheckbox(normal_cb_left, false);
-    setCheckbox(normal_cb_right, false);
-
-    // Update the areas under the curve
-    shadedregionbetween.setAttribute({ visible: true });        
-    shadedregionleft.setAttribute({ visible: false });
-    shadedregionright.setAttribute({ visible: false });
-
-    update_normal_axis();
-
-    if(normal.functype == 'PROBABILITY') {
-
-        // Make sure both gliders are active
-        normal_x1.setAttribute({ visible: true });
-        normal_x2.setAttribute({ visible: true });
-
-        // Make sure all the correct input boxes are active
-        normal_x1_input.setAttribute({ disabled: false });
-        normal_x2_input.setAttribute({ disabled: false });
-        normal_prob_input.setAttribute({ disabled: true });
-
-        // Set the proper values in the input boxes
-        normal_x1_input.set(normal.x1);
-        normal_x2_input.set(normal.x2);
-
-        normal.prob = normal_cprob();
-        normal_prob_input.set(normal.prob);
-
-    } else if(normal.functype == 'INVERSE') {
-
-        // Only one glider will be active when in between/inverse mode
-        normal_x1.setAttribute({ visible: false });
-        normal_x2.setAttribute({ visible: true });
-        
-        // Make sure all the correct input boxes are active
-        normal_x1_input.setAttribute({ disabled: true });
-        normal_x2_input.setAttribute({ disabled: true });
-        normal_prob_input.setAttribute({ disabled: false });
-
-        // Set the proper values to the input boxes and gliders
-        let old_z = zScore(normal.x2);
-        normal.x1 = xValue(-old_z).toFixed(2);
-
-        normal_x1.moveTo([normal.x1, 0]);
-
-        normal_x1_input.set(normal.x1);
-        normal_x2_input.set(normal.x2);
-
-        normal.prob = normal_cprob();
-        normal_prob_input.set(normal.prob);
-
-    }
-
-    normal_board.update();
-}
-        
-function normal_set_cb_left_active() {
-
-    normal.probtype = 'LEFT';
-
-    // Update the Checkboxes
-    setCheckbox(normal_cb_left, true);
-    setCheckbox(normal_cb_right, false);
-    setCheckbox(normal_cb_between, false);
-
-    // Update the shaded regions
-    shadedregionleft.setAttribute({ visible: true });
-    shadedregionright.setAttribute({ visible: false });
-    shadedregionbetween.setAttribute({ visible: false });
-
-    update_normal_axis();
-
-    normal_x1.setAttribute({ visible: false });
-    normal_x2.setAttribute({ visible: true });
-
-    normal_x1_input.set('-Infinity');
-    normal_x2_input.set(normal.x2);
-
-    normal.prob = normal_cprob();
-    normal_prob_input.set(normal.prob);
-
-    if (normal.functype == 'PROBABILITY') {
-
-        normal_x1_input.setAttribute({ disabled: true });
-        normal_x2_input.setAttribute({ disabled: false });
-        normal_prob_input.setAttribute({ disabled: true });
-
-    } else if (normal.functype == 'INVERSE') {
-
-        normal_x1_input.setAttribute({ disabled: true });
-        normal_x2_input.setAttribute({ disabled: true });
-        normal_prob_input.setAttribute({ disabled: false });
-
-    }
-
-}
-        
-function normal_set_cb_right_active() {
-
-    normal.probtype = 'RIGHT';
-
-    // Update the checkboxes
-    setCheckbox(normal_cb_left, false);
-    setCheckbox(normal_cb_right, true);
-    setCheckbox(normal_cb_between, false);
-    
-    // Update the shaded regions
-    shadedregionleft.setAttribute({ visible: false });
-    shadedregionright.setAttribute({ visible: true });
-    shadedregionbetween.setAttribute({ visible: false });
-
-    update_normal_axis();
-
-    normal_x1.setAttribute({ visible: true });
-    normal_x2.setAttribute({ visible: false });
-
-    normal_x1_input.set(normal.x1);
-    normal_x2_input.set('Infinity');
-
-    if (normal.functype == 'PROBABILITY') {
-
-        normal_x1_input.setAttribute({ disabled: false });
-        normal_x2_input.setAttribute({ disabled: true });
-        normal_prob_input.setAttribute({ disabled: true });
-
-        normal.prob = normal_cprob();
-        normal_prob_input.set(normal.prob);
-
-    } else if (normal.functype == 'INVERSE') {
-
-        normal_x1_input.setAttribute({ disabled: true });
-        normal_x2_input.setAttribute({ disabled: true });
-        normal_prob_input.setAttribute({ disabled: false });
-
-        normal.prob = normal_cprob();
-        normal_prob_input.set(normal.prob);
-
-    }
-
-}
-        
-function normal_set_cb_area_active() {
-
-    normal.functype = 'PROBABILITY';
-
-    setCheckbox(normal_cb_area, true);
-    setCheckbox(normal_cb_xvalue, false);
-
-    update_normal_axis();
-        
-    normal_prob_input.setAttribute( { disabled: true });
-
-    if(normal.probtype == 'LEFT') {
-
-        normal_x1_input.setAttribute( { disabled: true });
-        normal_x2_input.setAttribute( { disabled: false });
-
-    } else if(normal.probtype == 'RIGHT') {
-
-        normal_x1_input.setAttribute( { disabled: false });
-        normal_x2_input.setAttribute( { disabled: true });
-
-    } else if(normal.probtype == 'BETWEEN') {
-
-        normal_x1_input.setAttribute( { disabled: false });
-        normal_x2_input.setAttribute( { disabled: false });
-        normal_x1.setAttribute( { visible: true });
-        
-    }
-
-    normal_board.update();
-
-}
-        
-function normal_set_cb_inverse_active() {
-
-    normal.functype = 'INVERSE';
-
-    setCheckbox(normal_cb_xvalue, true);
-    setCheckbox(normal_cb_area, false);
-
-    update_normal_axis();
-
-    // Turn off access to the z-score boxes and turn on access to change the probability
-    normal_x1_input.setAttribute({ disabled: true });
-    normal_x2_input.setAttribute({ disabled: true });
-    normal_prob_input.setAttribute({ disabled: false });
-
-    // Inverse between probabilites will be centered about the mean, so we only
-    // need one input point along the x-axis
-    if(normal.probtype == 'BETWEEN') {
-        normal_x1.setAttribute({ visible: false });
-
-        // Set the proper values to the input boxes and gliders
-        let old_z = zScore(normal.x2);
-        normal.x1 = xValue(-old_z).toFixed(2);
-        
-        normal_x1.moveTo([normal.x1, 0]);
-        
-        normal_x1_input.set(normal.x1);
-        normal_x2_input.set(normal.x2);
-        
-        normal.prob = normal_cprob();
-        normal_prob_input.set(normal.prob);
-
-    }
-
-    normal_board.update();
-
-}
-
-// Calculates normal distribution probability based on the variables in the
-// global `normal` object
-function normal_cprob() {
-
-    let prob1 = jStat.normal.cdf(normal.x1, normal.mean, normal.stdev / sqrt(normal.n));
-    let prob2 = jStat.normal.cdf(normal.x2, normal.mean, normal.stdev / sqrt(normal.n));
-
-    if(normal.probtype == 'BETWEEN') {
-        return round(abs(prob2 - prob1), PRECISION);
-    } else if(normal.probtype == 'LEFT') {
-        return round(prob2, PRECISION);
-    } else if(normal.probtype == 'RIGHT') {
-        return round(1 - prob1, PRECISION);
-    }
-
-}
- 
-// Checks to see if the user updated the values for the mean and standard deviation
-function normal_params_updated() {
-
-    let param_change = false;
-
-    let temp_mean = evalstr(normal_mean_input.Value());
-    let temp_stdev = evalstr(normal_stdev_input.Value());
-    let temp_n = evalstr(normal_n_input.Value());
-
-    if (!isFinite(temp_mean)) {
-        // Input is invalid, so revert back to original 
-        normal_mean_input.set(normal.mean);
-    } else if (abs(temp_mean - normal.mean) > DEC_PREC) {
-        // Change to new value
-        normal_mean_input.set(temp_mean);
-        param_change = true;
-    }
-
-    if (!isFinite(temp_stdev) || temp_stdev <= 0) {
-        normal_stdev_input.set(normal.stdev);
-    } else if (abs(temp_stdev - normal.stdev) > DEC_PREC) {
-        normal_stdev_input.set(temp_stdev);
-        param_change = true;
-    }
-
-    if (!isFinite(temp_n) || temp_n <= 0) {
-        normal_n_input.set(normal.n);
-    } else if (abs(temp_n - normal.n) > DEC_PREC) {
-        normal_n_input.set(temp_n);
-        param_change = true;
-    }
-
-    return param_change;
-}
-
-// This function doesn't technically support changes to the value of n
-function normal_make_function() {
-    let s = '';
-    if (normal.functype === 'PROBABILITY') {
-        s = 'normalcdf(';
-        switch (normal.probtype) {
-            case 'BETWEEN':
-                s += `${normal.x1}, ${normal.x2}, ${normal.mean}, ${normal.stdev})`;
-                break;
-            case 'LEFT':
-                s += `-E99, ${normal.x2}, ${normal.mean}, ${normal.stdev})`;
-                break;
-            case 'RIGHT':
-                s += `${normal.x1}, E99, ${normal.mean}, ${normal.stdev})`;
-                break;
-        }
-    } else if (normal.functype === 'INVERSE') {
-        s = `invNorm(${normal.prob}, ${normal.mean}, ${normal.stdev}, `;
-        switch (normal.probtype) {
-            case 'BETWEEN':
-                s += 'CENTER)';
-                break;
-            case 'LEFT':
-                s += 'LEFT)';
-                break;
-            case 'RIGHT':
-                s += 'RIGHT)';
-                break;
-        }
-
-    }
-    return s;
-}
+// Find an area (normalcdf) or an x-value (invNorm), for the left tail, the
+// right tail, or between two values.  Type the numbers, or drag / use the
+// arrow keys on the points on the graph; each updates the other.
+//////////////////////////////////////////////////////////////////////////////
+
+// ---- the calculations (plain functions, no page elements) ---------------------
+var NormalCalc = (function () {
+	'use strict';
+	function cdf(x, mu, se) { return jStat.normal.cdf(x, mu, se); }
+	function sf(x, mu, se) { return jStat.normal.cdf(2 * mu - x, mu, se); }   // right tail, accurate far out
+
+	// region: 'left' (P(X < b)), 'right' (P(X > a)), 'between' (P(a < X < b));  se = sigma / sqrt(n)
+	function area(o) {
+		if (o.region === 'left') { return cdf(o.b, o.mu, o.se); }
+		if (o.region === 'right') { return sf(o.a, o.mu, o.se); }
+		return o.a >= o.mu ? sf(o.a, o.mu, o.se) - sf(o.b, o.mu, o.se) : cdf(o.b, o.mu, o.se) - cdf(o.a, o.mu, o.se);
+	}
+
+	// The x-value(s) with the given area (0 < p < 1).  'between' is centered on the mean.
+	function inverse(o) {
+		if (o.region === 'left') { return { b: jStat.normal.inv(o.p, o.mu, o.se) }; }
+		if (o.region === 'right') { return { a: 2 * o.mu - jStat.normal.inv(o.p, o.mu, o.se) }; }
+		var a = jStat.normal.inv((1 - o.p) / 2, o.mu, o.se);
+		return { a: a, b: 2 * o.mu - a };
+	}
+
+	// The matching TI command
+	function command(o) {
+		var sd = String(o.sd);
+		if (o.mode === 'area') {
+			if (o.region === 'between') { return 'normalcdf(' + o.a + ', ' + o.b + ', ' + o.mu + ', ' + sd + ')'; }
+			if (o.region === 'left') { return 'normalcdf(-E99, ' + o.b + ', ' + o.mu + ', ' + sd + ')'; }
+			return 'normalcdf(' + o.a + ', E99, ' + o.mu + ', ' + sd + ')';
+		}
+		return 'invNorm(' + o.p + ', ' + o.mu + ', ' + sd + ', ' + { between: 'CENTER', left: 'LEFT', right: 'RIGHT' }[o.region] + ')';
+	}
+	return { area: area, inverse: inverse, command: command };
+})();
+
+// ---- the page --------------------------------------------------------------
+(function () {
+	'use strict';
+	var ID = 'standard_normal', P = ID + '-', STORE = 'statscalc.form.normal.';
+	var root = document.getElementById(ID);
+	if (!root) { return; }
+
+	var DEFAULTS = { mean: '0', sd: '1', a: '-2', b: '2', prob: '', mode: 'area', region: 'between', touched: '0' };
+
+	function segmented(name, labelId, opts, checked) {
+		var h = '<div class="segmented" role="radiogroup" aria-labelledby="' + labelId + '">';
+		opts.forEach(function (o) {
+			h += '<label><input type="radio" name="' + P + name + '" value="' + o[0] + '"' + (o[0] === checked ? ' checked' : '') + '>'
+				+ '<span aria-hidden="true">' + o[1] + '</span><span class="sr-only">' + o[2] + '</span></label>';
+		});
+		return h + '</div>';
+	}
+	function field(id, label, extra) {
+		return '<div class="field" id="' + P + id + '-wrap"><label for="' + P + id + '">' + label + '</label>'
+			+ '<input type="text" id="' + P + id + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" ' + (extra || '') + '>'
+			+ '<div class="field-error" id="' + P + id + '-error" hidden></div></div>';
+	}
+
+	root.innerHTML = '<form class="stat-form dist-form" novalidate>'
+		+ '<div class="dist-params">' + field('mean', 'Mean, <i>&mu;</i>') + field('sd', 'Standard deviation, <i>&sigma;</i>') + '</div>'
+		+ '<div class="dist-selectors"><div class="source-line"><span class="hyp-text" id="' + P + 'mode-label">Find</span>'
+		+ segmented('mode', P + 'mode-label', [['area', 'Area', 'Area (probability) from x-values'], ['inverse', '<i>x</i>-value', 'x-value from an area']], 'area') + '</div>'
+		+ '<div class="source-line"><span class="hyp-text" id="' + P + 'region-label">Region</span>'
+		+ segmented('region', P + 'region-label', [['left', 'Left', 'Left tail, P(X less than b)'], ['between', 'Between', 'Between two values'], ['right', 'Right', 'Right tail, P(X greater than a)']], 'between') + '</div></div>'
+		+ '<figure class="dist-figure"><div id="' + P + 'graph" class="dist-graph"></div></figure>'
+		+ '<div class="dist-echo" id="' + P + 'echo" role="status" aria-live="polite"></div>'
+		+ '<div class="dist-values">'
+		+ field('a', 'Lower value, <i>a</i>') + field('b', 'Upper value, <i>b</i>') + field('prob', 'Area <small>(probability)</small>')
+		+ '</div>'
+		+ '<details class="dist-help" id="' + P + 'help"><summary>Help</summary>'
+		+ '<ul><li>White boxes are where you type; gray boxes are calculated for you.</li>'
+		+ '<li>Choose <b>Area</b> to enter <i>x</i>-values and find the probability, or <b>x-value</b> to enter a probability and find the <i>x</i>-values.</li>'
+		+ '<li>Drag the black points on the graph, or select one and use the arrow keys (Shift for fine steps, Page Up and Page Down for big steps). The boxes update as you move them.</li>'
+		+ '<li>Numbers can be expressions, such as <code>1/4</code> or <code>sqrt(2)</code>.</li></ul>'
+		+ '<div class="stat-buttons"><button type="button" class="btn-secondary" id="' + P + 'copy">Copy calculator command</button>'
+		+ '<span class="copy-status" id="' + P + 'copystatus" role="status" aria-live="polite"></span></div>'
+		+ '<p class="dist-hint">The command is the matching <code>normalcdf</code> or <code>invNorm</code> entry for a TI calculator.</p></details>'
+		+ '</form>';
+
+	var $ = function (s) { return document.getElementById(P + s); };
+	var form = root.querySelector('form');
+	var TEXT = ['mean', 'sd', 'a', 'b', 'prob'];
+	var NAMES = { mean: 'the mean', sd: 'the standard deviation', a: 'the lower value, a', b: 'the upper value, b', prob: 'the area' };
+
+	// ---- small helpers ----
+	function save(k, v) { try { sessionStorage.setItem(STORE + k, v); } catch (e) { /* not remembered */ } }
+	function load(k) { try { return sessionStorage.getItem(STORE + k); } catch (e) { return null; } }
+	function drop(k) { try { sessionStorage.removeItem(STORE + k); } catch (e) { /* ignore */ } }
+	function radio(name) { var r = form.querySelector('input[name="' + P + name + '"]:checked'); return r ? r.value : null; }
+	function setRadio(name, v) { var r = form.querySelector('input[name="' + P + name + '"][value="' + v + '"]'); if (r) { r.checked = true; } }
+	function fmt(v) { return StatCalcs.formatNumber(v); }
+	function minus(s) { return String(s).replace('-', '−'); }
+	function parse(text) {
+		text = text.trim();
+		if (text === '') { return null; }
+		return evalstr(text);
+	}
+	function setErr(id, msg) {
+		var i = $(id), m = $(id + '-error');
+		if (msg) { i.setAttribute('aria-invalid', 'true'); i.setAttribute('aria-describedby', P + id + '-error'); m.textContent = msg; m.hidden = false; }
+		else { i.removeAttribute('aria-invalid'); i.removeAttribute('aria-describedby'); m.hidden = true; m.textContent = ''; }
+	}
+	function clearErrs() { TEXT.forEach(function (id) { setErr(id, ''); }); }
+
+	var touched = false;                         // has the person set a or b themselves?
+	var applied = { mean: null, se: null };      // parameters the graph was last drawn for
+	var seen = null;                             // last drawn state, for tests and the copy button
+
+	// ---- which boxes are inputs ----
+	function layout() {
+		var mode = radio('mode'), region = radio('region');
+		var usesA = region !== 'left', usesB = region !== 'right';
+		$('a-wrap').hidden = !usesA; $('b-wrap').hidden = !usesB;
+		var ro = { a: mode === 'inverse', b: mode === 'inverse', prob: mode === 'area' };
+		['a', 'b', 'prob'].forEach(function (id) {
+			var el = $(id);
+			el.readOnly = ro[id]; el.classList.toggle('calc-box', ro[id]);
+			if (ro[id]) { el.setAttribute('aria-readonly', 'true'); } else { el.removeAttribute('aria-readonly'); }
+		});
+		$('a').previousElementSibling.innerHTML = region === 'between' ? 'Lower value, <i>a</i>' : 'Value, <i>a</i>';
+		$('b').previousElementSibling.innerHTML = region === 'between' ? 'Upper value, <i>b</i>' : 'Value, <i>b</i>';
+		['a', 'b', 'prob'].forEach(function (id) {
+			var lab = $(id).previousElementSibling, old = lab.querySelector('.sr-only');
+			if (old) { old.remove(); }
+			if (ro[id]) { lab.insertAdjacentHTML('beforeend', '<span class="sr-only"> (calculated, read only)</span>'); }
+		});
+	}
+
+	// ---- reading the boxes ----
+	// Returns the numbers, or null when something is not usable.  show = report problems next to the boxes.
+	function read(show) {
+		var mode = radio('mode'), region = radio('region'), bad = {}, v = {};
+		function num(id, rule) {
+			var t = $(id).value, x = parse(t);
+			if (x === null) { bad[id] = 'Enter ' + NAMES[id] + '.'; return; }
+			if (!isFinite(x)) { bad[id] = (NAMES[id].charAt(0).toUpperCase() + NAMES[id].slice(1)) + ' must be a number.'; return; }
+			if (rule && !rule[0](x)) { bad[id] = (NAMES[id].charAt(0).toUpperCase() + NAMES[id].slice(1)) + ' must be ' + rule[1] + '.'; return; }
+			v[id] = x;
+		}
+		num('mean'); num('sd', [function (x) { return x > 0; }, 'greater than 0']);;
+		if (mode === 'area') {
+			if (region !== 'right') { num('b'); }
+			if (region !== 'left') { num('a'); }
+			if (region === 'between' && v.a !== undefined && v.b !== undefined && !(v.a < v.b)) { bad.a = 'The lower value must be less than the upper value.'; }
+		} else {
+			num('prob', [function (x) { return x > 0 && x < 1; }, 'between 0 and 1 (not 0 or 1)']);
+		}
+		var any = Object.keys(bad).length > 0;
+		if (show) { clearErrs(); for (var k in bad) { setErr(k, bad[k]); } }
+		if (any) { return null; }
+		v.mode = mode; v.region = region; v.se = v.sd;
+		return v;
+	}
+
+	// ---- the main update: numbers -> other boxes -> graph ----
+	function refresh(show) {
+		var v = read(show);
+		if (!v) { return false; }
+		if (show) { clearErrs(); }
+		var mode = v.mode, region = v.region;
+
+		// a change of mean / spread moves the starting points with the curve, unless the person has set them
+		var paramsChanged = applied.mean !== null && (Math.abs(applied.mean - v.mean) > 1e-12 || Math.abs(applied.se - v.se) > 1e-12);
+		if (mode === 'area' && !touched && (paramsChanged || applied.mean === null)) {
+			var places = Math.max(2, -Math.round(Math.log(stepFor(v.se)) / Math.LN10));    // fine enough for a very small spread
+			v.a = round(v.mean - 2 * v.se, places); v.b = round(v.mean + 2 * v.se, places);
+			$('a').value = fmt(v.a); $('b').value = fmt(v.b);
+		}
+		applied.mean = v.mean; applied.se = v.se;
+
+		var o = { region: region, mu: v.mean, se: v.se };
+		if (mode === 'area') {
+			o.a = v.a; o.b = v.b;
+			v.prob = NormalCalc.area(o);
+			$('prob').value = fmt(v.prob);
+		} else {
+			o.p = v.prob;
+			var inv = NormalCalc.inverse(o);
+			if (inv.a !== undefined) { v.a = inv.a; $('a').value = fmt(inv.a); }
+			if (inv.b !== undefined) { v.b = inv.b; $('b').value = fmt(inv.b); }
+		}
+		draw(v);
+		persist();
+		return true;
+	}
+
+	function stepFor(se) { return Math.pow(10, Math.floor(Math.log(se) / Math.LN10) - 2); }
+
+	function draw(v) {
+		var region = v.region, mode = v.mode, se = v.se, mu = v.mean;
+		// always three standard deviations either side of the mean, with a label at each whole standard deviation
+		var R = 3, ticks = [], vals = [];
+		for (var k = -R; k <= R; k++) { vals.push(mu + k * se); }
+		var dec = 2;                                    // two places; a third (or more) only when two would be too coarse for the spacing
+		while (dec < 12 && 0.5 * Math.pow(10, -dec) > 0.05 * se) { dec++; }
+		vals.forEach(function (xv) { ticks.push({ x: xv, label: minus(String(Number(xv.toFixed(dec)))) }); });
+		var xmin = mu - R * se, xmax = mu + R * se, step = stepFor(se);
+		var shade = region === 'left' ? [[xmin, v.b]] : (region === 'right' ? [[v.a, xmax]] : [[v.a, v.b]]);
+		var A = fmt(v.prob), words;
+		var aT = minus(fmt(v.a)), bT = minus(fmt(v.b));
+		var aS = minus(String(round(v.a, 4))), bS = minus(String(round(v.b, 4)));      // shorter, for the labels on the graph
+		if (region === 'left') { words = 'the area to the left of ' + bT; }
+		else if (region === 'right') { words = 'the area to the right of ' + aT; }
+		else { words = 'the area between ' + aT + ' and ' + bT; }
+		var caption = 'Shaded: ' + words + ' = ' + A + '.';
+		var sdText = fmt(v.sd);
+		var echo = region === 'left' ? 'P(<i>X</i> &lt; ' + bT + ')' : (region === 'right' ? 'P(<i>X</i> &gt; ' + aT + ')' : 'P(' + aT + ' &lt; <i>X</i> &lt; ' + bT + ')');
+		$('echo').innerHTML = echo + ' = ' + A;
+
+		var between = region === 'between';
+		var handles = [];
+		if (region !== 'right') {
+			handles.push({ id: 'b', x: v.b, label: bS, valuetext: bT + (v.b < xmin || v.b > xmax ? ' (off the scale)' : ''), name: between ? 'Upper value b' : 'Value b', step: step, anchor: between ? 'start' : 'middle', draggable: true });
+		}
+		if (region !== 'left') {
+			// in "find x" mode for a middle area, a is just the mirror of b, so only b is moved
+			var dragA = !(mode === 'inverse' && between);
+			handles.push({ id: 'a', x: v.a, label: aS, valuetext: aT + (v.a < xmin || v.a > xmax ? ' (off the scale)' : ''), name: between ? 'Lower value a' : 'Value a', step: step, anchor: between ? 'end' : 'middle', draggable: dragA });
+		}
+		graph.render({
+			pdf: function (x) { return jStat.normal.pdf(x, mu, se); },
+			xmin: xmin, xmax: xmax, ticks: ticks, shade: shade, handles: handles,
+			title: 'Normal curve, mean ' + fmt(mu) + ', standard deviation ' + sdText,
+			description: caption + ' Drag the points, or use the arrow keys, to change the values.'
+		});
+		seen = { v: v, step: step };
+	}
+
+	// ---- moving a point (drag or keyboard) ----
+	function onMove(id, x) {
+		var mode = radio('mode'), region = radio('region');
+		var v = read(false); if (!v) { return; }
+		touched = true;
+		var step = stepFor(v.se), dec = Math.max(0, -Math.round(Math.log(step) / Math.LN10));
+		x = Number(x.toFixed(dec));
+		var a = parse($('a').value), b = parse($('b').value);
+		if (region === 'between' && mode === 'area') {          // the two points cannot cross
+			if (id === 'a') { x = Math.min(x, (isFinite(b) ? b : x) - step); } else { x = Math.max(x, (isFinite(a) ? a : x) + step); }
+		}
+		if (mode === 'inverse' && region === 'between') {         // a mirrors b about the mean
+			x = Math.max(x, v.mean + step);
+			$('b').value = fmt(x); $('a').value = fmt(round(2 * v.mean - x, dec + 2));
+		} else {
+			$(id).value = fmt(x);
+		}
+		if (mode === 'inverse') {                                 // the area follows the point
+			var cur = {
+				a: parse($('a').value), b: parse($('b').value), mu: v.mean, se: v.se, region: region
+			};
+			var p = NormalCalc.area(cur);
+			$('prob').value = fmt(round(p, 9));
+			clampProbDisplay();
+		}
+		refreshKeepInputs();
+	}
+	// After a drag in "find x" mode the boxes already hold the right values; just redraw from them.
+	function refreshKeepInputs() {
+		var v = read(true); if (!v) { return; }
+		var mode = v.mode, region = v.region;
+		var a = parse($('a').value), b = parse($('b').value), p;
+		if (mode === 'inverse') { v.a = a; v.b = b; p = parse($('prob').value); v.prob = p; }
+		else { v.a = a; v.b = b; v.prob = NormalCalc.area({ region: region, mu: v.mean, se: v.se, a: a, b: b }); $('prob').value = fmt(v.prob); }
+		applied.mean = v.mean; applied.se = v.se;
+		draw(v); persist();
+	}
+	function clampProbDisplay() { /* the area from a drag is always strictly between 0 and 1 unless far out; leave as is */ }
+
+	// ---- remembering ----
+	function persist() {
+		TEXT.forEach(function (id) { save(id, $(id).value); });
+		save('mode', radio('mode')); save('region', radio('region')); save('touched', touched ? '1' : '0');
+	}
+	function restore() {
+		TEXT.forEach(function (id) { var s = load(id); $(id).value = s !== null ? s : (DEFAULTS[id] || ''); });
+		setRadio('mode', load('mode') || 'area'); setRadio('region', load('region') || 'between');
+		touched = load('touched') === '1';
+		layout();
+		applied.mean = null;
+		if (!refresh(false)) { refresh(true); }
+	}
+	// ---- copy ----
+	function copyCommand() {
+		var v = read(true), status = $('copystatus');
+		if (!v) { status.textContent = 'Fix the entries marked above first.'; return; }
+		var text = NormalCalc.command({ mode: v.mode, region: v.region, a: parse($('a').value), b: parse($('b').value), p: v.prob, prob: v.prob, mu: v.mean, sd: v.sd });
+		var done = function (ok) { status.textContent = ok ? 'Copied: ' + text : 'Could not copy. The command is: ' + text; };
+		if (navigator.clipboard && navigator.clipboard.writeText) {
+			navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallback(text)); });
+		} else { done(fallback(text)); }
+	}
+	function fallback(text) {
+		var ta = document.createElement('textarea');
+		ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+		document.body.appendChild(ta); ta.select();
+		var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+		document.body.removeChild(ta); return ok;
+	}
+
+	// ---- wiring ----
+	var graph = DistGraph.create($('graph'), { onMove: onMove });
+
+	TEXT.forEach(function (id) {
+		var el = $(id);
+		el.addEventListener('input', function () {
+			if (el.readOnly) { return; }
+			if (id === 'a' || id === 'b') { touched = true; }
+			// update quietly while typing; problems are shown when the box is left or Enter is pressed
+			if (refresh(false)) { clearErrs(); }
+		});
+		el.addEventListener('change', function () { refresh(true); });
+		el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); refresh(true); } });
+	});
+	form.addEventListener('submit', function (e) { e.preventDefault(); refresh(true); });
+	form.addEventListener('change', function (e) {
+		if (e.target.name === P + 'mode' || e.target.name === P + 'region') { layout(); refresh(true); persist(); }
+	});
+	$('copy').addEventListener('click', copyCommand);
+	document.addEventListener('statscalc:toolshown', function (e) { if (e.detail && e.detail.id === ID) { restore(); } });
+	restore();
+	window.NormalPage = { refresh: refresh, state: function () { return seen; } };
+})();
