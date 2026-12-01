@@ -8,7 +8,10 @@
 //       pdf, xmin, xmax,                  the curve and the range of x to draw
 //       ticks: [{ x, label }],            labels under the axis
 //       shade: [[lo, hi], ...],           areas to shade
-//       handles: [{ id, x, label, name, valuetext, step, anchor, visible, draggable }],
+//       handles: [{ id, x, label, name, valuetext, step, arrowStep, pageStep, anchor, visible, draggable }],
+//       bars: { lo, heights: [..], selected(i) },   draw bars instead of a curve (a discrete distribution);
+//                                         the bar for x = lo + i is centered on x
+//       handleMin, handleMax              the points stay between these (optional)
 //       description                       text read by screen readers
 //   });
 // onMove is called while a point is dragged (or moved with the keys) with the new x,
@@ -51,7 +54,8 @@ var DistGraph = (function () {
 
 		function snap(h, x) {
 			if (h.step) { x = Math.round(x / h.step) * h.step; }
-			return Math.max(cur.xmin, Math.min(cur.xmax, x));
+			var lo = cur.handleMin !== undefined ? cur.handleMin : cur.xmin, hi = cur.handleMax !== undefined ? cur.handleMax : cur.xmax;
+			return Math.max(lo, Math.min(hi, x));
 		}
 
 		function makeHandle(id) {
@@ -76,13 +80,13 @@ var DistGraph = (function () {
 			g.addEventListener('pointerup', stop); g.addEventListener('pointercancel', stop);
 			g.addEventListener('keydown', function (e) {
 				if (!h.spec || !h.spec.draggable) { return; }
-				var s = h.spec, sd = s.step * 10, d = 0;      // arrow = 10 steps, Shift+arrow = 1 step
+				var s = h.spec, sd = s.arrowStep || s.step * 10, d = 0;      // arrow = 10 steps (or arrowStep), Shift+arrow = 1 step
 				if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { d = -1; }
 				else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { d = 1; }
-				else if (e.key === 'PageDown') { d = -1; sd = s.step * 100; }
-				else if (e.key === 'PageUp') { d = 1; sd = s.step * 100; }
-				else if (e.key === 'Home') { e.preventDefault(); move(cur.xmin); return; }
-				else if (e.key === 'End') { e.preventDefault(); move(cur.xmax); return; }
+				else if (e.key === 'PageDown') { d = -1; sd = s.pageStep || s.step * 100; }
+				else if (e.key === 'PageUp') { d = 1; sd = s.pageStep || s.step * 100; }
+				else if (e.key === 'Home') { e.preventDefault(); move(cur.handleMin !== undefined ? cur.handleMin : cur.xmin); return; }
+				else if (e.key === 'End') { e.preventDefault(); move(cur.handleMax !== undefined ? cur.handleMax : cur.xmax); return; }
 				else { return; }
 				e.preventDefault();
 				move(s.x + d * (e.shiftKey ? s.step : sd));
@@ -90,14 +94,44 @@ var DistGraph = (function () {
 			return h;
 		}
 
+		// Bars: one rectangle each while there is room; when they would be thinner than a few pixels they are
+		// drawn as two joined outlines (all of them, and the chosen ones filled) so they never turn into hairlines.
+		function drawBars(spec, px, py) {
+			var b = spec.bars, n = b.heights.length, perBar = (W - M.left - M.right) / n, i, d;
+			if (perBar >= 3.5) {
+				var gap = perBar >= 8 ? perBar * 0.08 : 0;
+				for (i = 0; i < n; i++) {
+					var x0 = px(b.lo + i - 0.5) + gap / 2, w = perBar - gap, yTop = py(b.heights[i]);
+					statics.appendChild(el('rect', { 'class': b.selected(i) ? 'dg-bar dg-bar-on' : 'dg-bar', x: x0.toFixed(2), y: yTop.toFixed(2), width: Math.max(w, 0.5).toFixed(2), height: Math.max(AXIS_Y - yTop, 0).toFixed(2) }));
+				}
+			} else {
+				var run = null, runs = [];
+				for (i = 0; i < n; i++) {
+					if (b.selected(i)) { if (!run) { run = [i, i]; runs.push(run); } else { run[1] = i; } } else { run = null; }
+				}
+				runs.forEach(function (r) {
+					d = 'M' + px(b.lo + r[0] - 0.5).toFixed(2) + ' ' + AXIS_Y;
+					for (i = r[0]; i <= r[1]; i++) { var yy = py(b.heights[i]).toFixed(2); d += 'L' + px(b.lo + i - 0.5).toFixed(2) + ' ' + yy + 'L' + px(b.lo + i + 0.5).toFixed(2) + ' ' + yy; }
+					d += 'L' + px(b.lo + r[1] + 0.5).toFixed(2) + ' ' + AXIS_Y + 'Z';
+					statics.appendChild(el('path', { 'class': 'dg-bar-on', d: d }));
+				});
+				d = 'M' + px(b.lo - 0.5).toFixed(2) + ' ' + AXIS_Y;
+				for (i = 0; i < n; i++) { var y2 = py(b.heights[i]).toFixed(2); d += 'L' + px(b.lo + i - 0.5).toFixed(2) + ' ' + y2 + 'L' + px(b.lo + i + 0.5).toFixed(2) + ' ' + y2; }
+				d += 'L' + px(b.lo + n - 0.5).toFixed(2) + ' ' + AXIS_Y;
+				statics.appendChild(el('path', { 'class': 'dg-curve', d: d }));
+			}
+		}
+
 		function render(spec) {
 			cur = spec;
 			var plotW = W - M.left - M.right, plotH = AXIS_Y - M.top;
-			// the curve
+			// the curve (or, for a discrete distribution, the bars)
 			var N = 240, ys = [], ymax = 0, i;
-			for (i = 0; i <= N; i++) { var xx = spec.xmin + (spec.xmax - spec.xmin) * i / N; var yy = spec.pdf(xx); ys.push(yy); if (yy > ymax) { ymax = yy; } }
+			if (spec.bars) { spec.bars.heights.forEach(function (hh) { if (hh > ymax) { ymax = hh; } }); ymax *= 1.12; }
+			else { for (i = 0; i <= N; i++) { var xx = spec.xmin + (spec.xmax - spec.xmin) * i / N; var yy = spec.pdf(xx); ys.push(yy); if (yy > ymax) { ymax = yy; } } }
+			if (spec.ymax) { ymax = spec.ymax; }              // a curve that rises without limit at one end is cut off at this height
 			if (!(ymax > 0)) { ymax = 1; }
-			function py(y) { return AXIS_Y - y / ymax * plotH * 0.96; }
+			function py(y) { return AXIS_Y - Math.min(y, ymax * 1.5) / ymax * plotH * 0.96; }
 			cur.py = py;
 
 			statics.innerHTML = '';
@@ -109,9 +143,12 @@ var DistGraph = (function () {
 				pts.push(px(hi) + ',' + AXIS_Y);
 				statics.appendChild(el('polygon', { 'class': 'dg-shade', points: pts.join(' ') }));
 			});
-			var d = '';
-			for (i = 0; i <= N; i++) { d += (i ? 'L' : 'M') + px(spec.xmin + (spec.xmax - spec.xmin) * i / N).toFixed(2) + ' ' + py(ys[i]).toFixed(2); }
-			statics.appendChild(el('path', { 'class': 'dg-curve', d: d }));
+			if (spec.bars) { drawBars(spec, px, py); }
+			else {
+				var d = '';
+				for (i = 0; i <= N; i++) { d += (i ? 'L' : 'M') + px(spec.xmin + (spec.xmax - spec.xmin) * i / N).toFixed(2) + ' ' + py(ys[i]).toFixed(2); }
+				statics.appendChild(el('path', { 'class': 'dg-curve', d: d }));
+			}
 			statics.appendChild(el('line', { 'class': 'dg-axis', x1: M.left, x2: W - M.right, y1: AXIS_Y, y2: AXIS_Y }));
 			(spec.ticks || []).forEach(function (t) {
 				statics.appendChild(el('line', { 'class': 'dg-tick', x1: px(t.x), x2: px(t.x), y1: AXIS_Y - 4, y2: AXIS_Y + 4 }));
@@ -136,7 +173,7 @@ var DistGraph = (function () {
 				h.label.setAttribute('dx', hs.anchor === 'end' ? -4 : (hs.anchor === 'start' ? 4 : 0));
 				h.label.textContent = hs.label;
 				h.g.setAttribute('aria-label', hs.name);
-				h.g.setAttribute('aria-valuemin', spec.xmin); h.g.setAttribute('aria-valuemax', spec.xmax);
+				h.g.setAttribute('aria-valuemin', spec.handleMin !== undefined ? spec.handleMin : spec.xmin); h.g.setAttribute('aria-valuemax', spec.handleMax !== undefined ? spec.handleMax : spec.xmax);
 				h.g.setAttribute('aria-valuenow', hs.x); h.g.setAttribute('aria-valuetext', hs.valuetext || hs.label);
 				h.g.setAttribute('aria-orientation', 'horizontal');
 				h.g.classList.toggle('dg-fixed', !hs.draggable);

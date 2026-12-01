@@ -242,10 +242,10 @@ TODO:
 
 <!-- Tool panels drawn by JSXGraph (each tool script draws its own board into one of these) -->
 <section id="standard_normal" class="tool-panel stat-page dist-page"></section>
-<div id="t-distribution" class="jxgbox" style="width:540px; height:540px;"></div>
-<div id="chi-distribution" class="jxgbox" style="width:540px; height:540px;"></div>
-<div id="f-distribution" class="jxgbox" style="width:540px; height:540px;"></div>
-<div id="binomial-distribution" class="jxgbox" style="width:540px; height:540px;"></div>
+<section id="t-distribution" class="tool-panel stat-page dist-page"></section>
+<section id="chi-distribution" class="tool-panel stat-page dist-page"></section>
+<section id="f-distribution" class="tool-panel stat-page dist-page"></section>
+<section id="binomial-distribution" class="tool-panel stat-page dist-page"></section>
 <section id="z-interval" class="tool-panel stat-page"></section>
 <section id="t-interval" class="tool-panel stat-page"></section>
 <section id="prop-interval" class="tool-panel stat-page"></section>
@@ -270,6 +270,7 @@ TODO:
 
 <!-- Load the individual tools. Order matters only in that config.js comes first. -->
 <script src="./statscalc/dist_graph.js"></script>
+<script src="./statscalc/dist_page.js"></script>
 <script src="./statscalc/normaldist.js"></script>
 <script src="./statscalc/binomdist.js"></script>
 <script src="./statscalc/tdist.js"></script>

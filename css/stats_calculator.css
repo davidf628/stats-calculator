@@ -815,7 +815,7 @@ details.alpha-opt .field { max-width: 14rem; }
 /* ---- Distribution pages (normal, and the others to come) ---- */
 .dist-params {
 	display: grid;
-	grid-template-columns: 1fr 1fr;      /* mean and standard deviation side by side, even on a phone */
+	grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));      /* the boxes sit side by side, even on a phone */
 	gap: 0 12px;
 	align-items: end;                    /* the boxes line up even if one label wraps to two lines */
 }
@@ -893,3 +893,10 @@ details.alpha-opt .field { max-width: 14rem; }
 .dist-help li { margin: 4px 0; }
 .dist-help .stat-buttons { margin: 8px 0; }
 .dist-help .dist-hint { margin-bottom: 10px; }
+
+@media (max-width: 480px) {
+	.dist-params { grid-template-columns: repeat(var(--cols-phone, var(--cols, 2)), minmax(0, 1fr)); }
+}
+.dg-bar { fill: #fff; stroke: #333; stroke-width: 1; }
+.dg-bar-on { fill: #005a9c; fill-opacity: 0.75; stroke: #003f6e; stroke-width: 1; }
+.dist-note { margin: 2px 0 6px; font-size: 0.95rem; font-style: italic; color: #333; }
