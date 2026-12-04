@@ -19,35 +19,8 @@ window.BinomPage = (function () {
 	var root = document.getElementById(ID);
 	if (!root) { return null; }
 
-	// ---- the exact probabilities ----
-	function lgamma(z) {                       // Lanczos approximation (about 15 digits)
-		var c = [57.1562356658629235, -59.5979603554754912, 14.1360979747417471, -0.491913816097620199, 0.339946499848118887e-4, 0.465236289270485756e-4, -0.983744753048795646e-4, 0.158088703224912494e-3, -0.210264441724104883e-3, 0.217439618115212643e-3, -0.164318106536763890e-3, 0.844182239838527433e-4, -0.261908384015814087e-4, 0.368991826595316234e-5];
-		var y = z, x = z, tmp = x + 5.24218750000000000;
-		tmp = (x + 0.5) * Math.log(tmp) - tmp;
-		var ser = 0.999999999999997092;
-		for (var j = 0; j < 14; j++) { ser += c[j] / ++y; }
-		return tmp + Math.log(2.5066282746310005 * ser / x);
-	}
-	function logFact(k) { return k < 2 ? 0 : lgamma(k + 1); }
-	function pmf(n, p, k) {
-		if (k < 0 || k > n) { return 0; }
-		if (p === 0) { return k === 0 ? 1 : 0; }
-		if (p === 1) { return k === n ? 1 : 0; }
-		return Math.exp(logFact(n) - logFact(k) - logFact(n - k) + k * Math.log(p) + (n - k) * Math.log(1 - p));
-	}
-	function sumRange(n, p, lo, hi) {          // P(lo <= X <= hi), adding terms; the nearer tail is used when that is shorter
-		lo = Math.max(lo, 0); hi = Math.min(hi, n);
-		if (hi < lo) { return 0; }
-		var s = 0, k;
-		if (hi - lo > n / 2) {                  // 1 - (the two outside pieces) is shorter
-			var out = 0;
-			for (k = 0; k < lo; k++) { out += pmf(n, p, k); }
-			for (k = hi + 1; k <= n; k++) { out += pmf(n, p, k); }
-			return Math.max(0, 1 - out);
-		}
-		for (k = lo; k <= hi; k++) { s += pmf(n, p, k); }
-		return Math.min(1, s);
-	}
+	// ---- the exact probabilities (StatCalcs.binomPmf / binomRange, shared with the Calc screen) ----
+	var pmf = StatCalcs.binomPmf, sumRange = StatCalcs.binomRange;
 
 	// ---- markup ----
 	function field(id, label, extra) {
@@ -55,8 +28,8 @@ window.BinomPage = (function () {
 			+ '<input type="text" id="' + P + id + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" ' + (extra || '') + '>'
 			+ '<div class="field-error" id="' + P + id + '-error" hidden></div></div>';
 	}
-	var REGIONS = [['between', '<i>a</i> &le; <i>x</i> &le; <i>b</i>', 'Between a and b, inclusive'], ['left', '<i>x</i> &le; <i>b</i>', 'At most b'],
-		['right', '<i>x</i> &ge; <i>a</i>', 'At least a'], ['equal', '<i>x</i> = <i>a</i>', 'Exactly a']];
+	var REGIONS = [['between', 'Between', 'Between the lower and upper bounds, inclusive'], ['left', 'Left', 'At most the upper bound'],
+		['right', 'Right', 'At least the lower bound'], ['equal', 'Equal', 'Exactly one value']];
 	var seg = '<div class="segmented" role="radiogroup" aria-labelledby="' + P + 'region-label">';
 	REGIONS.forEach(function (o) {
 		seg += '<label><input type="radio" name="' + P + 'region" value="' + o[0] + '"' + (o[0] === 'between' ? ' checked' : '') + '><span aria-hidden="true">' + o[1] + '</span><span class="sr-only">' + o[2] + '</span></label>';
@@ -74,12 +47,12 @@ window.BinomPage = (function () {
 		+ '<div class="dist-note" id="' + P + 'note" hidden></div>'
 		+ '<div class="dist-echo" id="' + P + 'echo" role="status" aria-live="polite"></div>'
 		+ '<div class="dist-values">'
-		+ field('a', 'Lower value, <i>a</i>') + field('b', 'Upper value, <i>b</i>')
+		+ field('a', 'Lower Bound') + field('b', 'Upper Bound')
 		+ field('prob', 'Probability<span class="sr-only"> (calculated, read only)</span>', 'readonly aria-readonly="true" class="calc-box"')
 		+ '</div>'
 		+ '<details class="dist-help" id="' + P + 'help"><summary>Help</summary>'
 		+ '<ul><li>White boxes are where you type; gray boxes are calculated for you.</li>'
-		+ '<li><i>n</i> is a whole number of trials (up to ' + MAXN + '), and <i>p</i> is the probability of success on each trial. The values <i>a</i> and <i>b</i> are whole numbers from 0 to <i>n</i>.</li>'
+		+ '<li><i>n</i> is a whole number of trials (up to ' + MAXN + '), and <i>p</i> is the probability of success on each trial. The bounds are whole numbers from 0 to <i>n</i>.</li>'
 		+ '<li>The bars that are counted are dark. Drag a black point along the graph, or select it and use the arrow keys (Page Up and Page Down jump farther). The boxes update as you move it.</li>'
 		+ '<li>For a large <i>n</i> the graph shows only the values that have noticeable probability; the answer still uses every value from 0 to <i>n</i>.</li>'
 		+ '<li>Numbers can be expressions, such as <code>1/4</code> or <code>2*3</code>.</li></ul>'
@@ -92,7 +65,7 @@ window.BinomPage = (function () {
 	var form = root.querySelector('form');
 	var TEXT = ['n', 'p', 'a', 'b'];
 	var DEFAULTS = { n: '8', p: '0.75', a: '3', b: '6', region: 'between' };
-	var NAMES = { n: 'the number of trials, n', p: 'the probability, p', a: 'the lower value, a', b: 'the upper value, b' };
+	var NAMES = { n: 'the number of trials, n', p: 'the probability, p', a: 'the lower bound', b: 'the upper bound' };
 
 	function save(k, v) { try { sessionStorage.setItem(STORE + k, v); } catch (e) { /* not remembered */ } }
 	function load(k) { try { return sessionStorage.getItem(STORE + k); } catch (e) { return null; } }
@@ -111,8 +84,8 @@ window.BinomPage = (function () {
 	function layout() {
 		var r = radio();
 		$('a-wrap').hidden = r === 'left'; $('b-wrap').hidden = !(r === 'between' || r === 'left');
-		$('a').previousElementSibling.innerHTML = r === 'between' ? 'Lower value, <i>a</i>' : (r === 'equal' ? 'Value, <i>x</i>' : 'Value, <i>a</i>');
-		$('b').previousElementSibling.innerHTML = r === 'between' ? 'Upper value, <i>b</i>' : 'Value, <i>b</i>';
+		$('a').previousElementSibling.innerHTML = r === 'equal' ? 'Value' : 'Lower Bound';
+		$('b').previousElementSibling.innerHTML = 'Upper Bound';
 	}
 
 	// ---- reading the boxes ----
@@ -132,7 +105,7 @@ window.BinomPage = (function () {
 		var n = v.n === undefined ? MAXN : v.n, rng = 'a whole number from 0 to ' + (v.n === undefined ? 'n' : v.n);
 		if (r !== 'left') { whole('a', 0, n, rng); }
 		if (r === 'between' || r === 'left') { whole('b', 0, n, rng); }
-		if (r === 'between' && v.a !== undefined && v.b !== undefined && v.a > v.b) { bad.a = 'The lower value must not be greater than the upper value.'; }
+		if (r === 'between' && v.a !== undefined && v.b !== undefined && v.a > v.b) { bad.a = 'The lower bound must not be greater than the upper bound.'; }
 		if (show) { clearErrs(); for (var k in bad) { setErr(k, bad[k]); } }
 		if (Object.keys(bad).length) { return null; }
 		return v;
@@ -182,8 +155,10 @@ window.BinomPage = (function () {
 		function H(id, x, name, anchor) {
 			handles.push({ id: id, x: x, label: String(x), valuetext: String(x) + (inWin(x) ? '' : ' (off the graph)'), name: name, step: 1, arrowStep: 1, pageStep: pageStep, anchor: anchor, visible: inWin(x), draggable: true });
 		}
-		if (v.region !== 'right' && v.region !== 'equal') { H('b', v.b, between ? 'Upper value b' : 'Value b', between ? 'start' : 'middle'); }
-		if (v.region !== 'left') { H('a', v.a, v.region === 'equal' ? 'Value x' : (between ? 'Lower value a' : 'Value a'), between ? 'end' : 'middle'); }
+		// when both points sit on the same bar (between, a = b) there is one label, not two on top of each other
+		var same = between && v.a === v.b;
+		if (v.region !== 'right' && v.region !== 'equal') { H('b', v.b, 'Upper bound', between ? 'start' : 'middle'); if (same) { handles[handles.length - 1].label = ''; } }
+		if (v.region !== 'left') { H('a', v.a, v.region === 'equal' ? 'Value' : 'Lower bound', between && !same ? 'end' : 'middle'); }
 
 		graph.render({
 			xmin: lo - 0.5, xmax: hi + 0.5, handleMin: lo, handleMax: hi, ticks: ticks, shade: [], handles: handles,
@@ -206,7 +181,11 @@ window.BinomPage = (function () {
 	function onMove(id, x) {
 		var v = read(false); if (!v) { return; }
 		x = Math.round(x);
-		if (v.region === 'between') { x = id === 'a' ? Math.min(x, v.b) : Math.max(x, v.a); }
+		// the two points push each other along rather than cross, so a pair sitting on one bar can still be moved together
+		if (v.region === 'between') {
+			if (id === 'a' && x > v.b) { $('b').value = String(x); }
+			if (id === 'b' && x < v.a) { $('a').value = String(x); }
+		}
 		$(id).value = String(x);
 		refresh(true);
 	}
@@ -249,6 +228,7 @@ window.BinomPage = (function () {
 
 	// ---- wiring ----
 	graph = DistGraph.create($('graph'), { onMove: onMove });
+	if (window.PlotTools) { PlotTools.attach({ graph: $('graph'), name: 'binomial-distribution', caption: function () { return $('echo').textContent; } }); }          // size slider, Copy image, Download PNG
 	TEXT.forEach(function (id) {
 		var el = $(id);
 		el.addEventListener('input', function () { if (refresh(false)) { clearErrs(); } });

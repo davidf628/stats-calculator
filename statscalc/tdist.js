@@ -15,7 +15,7 @@ window.TPage = DistPage.create({
 		{ id: 'mean', label: 'Mean, <i>x&#772;</i>', name: 'the mean', default: '0' },
 		{ id: 'sd', label: 'Standard deviation, <i>s</i>', name: 'the standard deviation', default: '1',
 			rule: [function (x) { return x > 0; }, 'greater than 0'] },
-		{ id: 'df', label: 'Degrees of freedom, <i>df</i>', name: 'the degrees of freedom', default: '10',
+		{ id: 'df', label: 'Deg. of Freedom, <i>df</i>', name: 'the degrees of freedom', default: '10',
 			rule: [function (x) { return x > 0; }, 'greater than 0'] }
 	],
 

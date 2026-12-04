@@ -88,17 +88,17 @@ function create(cfg) {
 		+ PARAMS.map(function (f) { return field(f.id, f.label); }).join('')
 		+ INFO.map(function (f) { return field(f.id, f.label + '<span class="sr-only"> (calculated, read only)</span>', 'readonly aria-readonly="true" class="calc-box"'); }).join('') + '</div>'
 		+ '<div class="dist-selectors"><div class="source-line"><span class="hyp-text" id="' + P + 'mode-label">Find</span>'
-		+ segmented('mode', P + 'mode-label', [['area', 'Area', 'Area (probability) from x-values'], ['inverse', '<i>x</i>-value', 'x-value from an area']], 'area') + '</div>'
+		+ segmented('mode', P + 'mode-label', [['area', 'Area', 'Area (probability) from bounds'], ['inverse', 'Inverse', 'Inverse: bounds from an area']], 'area') + '</div>'
 		+ '<div class="source-line"><span class="hyp-text" id="' + P + 'region-label">Region</span>'
-		+ segmented('region', P + 'region-label', [['left', 'Left', 'Left tail, P(X less than b)'], ['between', 'Between', 'Between two values'], ['right', 'Right', 'Right tail, P(X greater than a)']], 'between') + '</div></div>'
+		+ segmented('region', P + 'region-label', [['left', 'Left', 'Left tail: everything below the upper bound'], ['between', 'Between', 'Between two values'], ['right', 'Right', 'Right tail: everything above the lower bound']], 'between') + '</div></div>'
 		+ '<figure class="dist-figure"><div id="' + P + 'graph" class="dist-graph"></div></figure>'
 		+ '<div class="dist-echo" id="' + P + 'echo" role="status" aria-live="polite"></div>'
 		+ '<div class="dist-values">'
-		+ field('a', 'Lower value, <i>a</i>') + field('b', 'Upper value, <i>b</i>') + field('prob', 'Area <small>(probability)</small>')
+		+ field('a', 'Lower Bound') + field('b', 'Upper Bound') + field('prob', 'Area <small>(probability)</small>')
 		+ '</div>'
 		+ '<details class="dist-help" id="' + P + 'help"><summary>Help</summary>'
 		+ '<ul><li>White boxes are where you type; gray boxes are calculated for you.</li>'
-		+ '<li>Choose <b>Area</b> to enter <i>x</i>-values and find the probability, or <b>x-value</b> to enter a probability and find the <i>x</i>-values.</li>'
+		+ '<li>Choose <b>Area</b> to enter the bounds and find the probability, or <b>Inverse</b> to enter a probability and find the bounds.</li>'
 		+ '<li>Drag the black points on the graph, or select one and use the arrow keys (Shift for fine steps, Page Up and Page Down for big steps). The boxes update as you move them.</li>'
 		+ '<li>Numbers can be expressions, such as <code>1/4</code> or <code>sqrt(2)</code>.</li>' + (cfg.helpExtra || '') + '</ul>'
 		+ (cfg.command
@@ -112,7 +112,7 @@ function create(cfg) {
 	var $ = function (s) { return document.getElementById(P + s); };
 	var form = root.querySelector('form');
 	var TEXT = PARAMS.map(function (f) { return f.id; }).concat(['a', 'b', 'prob']);
-	var NAMES = { a: 'the lower value, a', b: 'the upper value, b', prob: 'the area' };
+	var NAMES = { a: 'the lower bound', b: 'the upper bound', prob: 'the area' };
 	PARAMS.forEach(function (f) { NAMES[f.id] = f.name; });
 
 	// ---- the probabilities, from the model for the current entries ----
@@ -167,8 +167,8 @@ function create(cfg) {
 			el.readOnly = ro[id]; el.classList.toggle('calc-box', ro[id]);
 			if (ro[id]) { el.setAttribute('aria-readonly', 'true'); } else { el.removeAttribute('aria-readonly'); }
 		});
-		$('a').previousElementSibling.innerHTML = region === 'between' ? 'Lower value, <i>a</i>' : 'Value, <i>a</i>';
-		$('b').previousElementSibling.innerHTML = region === 'between' ? 'Upper value, <i>b</i>' : 'Value, <i>b</i>';
+		$('a').previousElementSibling.innerHTML = 'Lower Bound';       // a single bound is still the lower one (right tail) or the upper one (left tail)
+		$('b').previousElementSibling.innerHTML = 'Upper Bound';
 		['a', 'b', 'prob'].forEach(function (id) {
 			var lab = $(id).previousElementSibling, old = lab.querySelector('.sr-only');
 			if (old) { old.remove(); }
@@ -191,7 +191,7 @@ function create(cfg) {
 		if (mode === 'area') {
 			if (region !== 'right') { num('b'); }
 			if (region !== 'left') { num('a'); }
-			if (region === 'between' && v.a !== undefined && v.b !== undefined && !(v.a < v.b)) { bad.a = 'The lower value must be less than the upper value.'; }
+			if (region === 'between' && v.a !== undefined && v.b !== undefined && !(v.a < v.b)) { bad.a = 'The lower bound must be less than the upper bound.'; }
 		} else {
 			num('prob', [function (x) { return x > 0 && x < 1; }, 'between 0 and 1 (not 0 or 1)']);
 		}
@@ -251,12 +251,12 @@ function create(cfg) {
 		var between = region === 'between';
 		var handles = [];
 		if (region !== 'right') {
-			handles.push({ id: 'b', x: v.b, label: bS, valuetext: bT + (v.b < xmin || v.b > xmax ? ' (off the scale)' : ''), name: between ? 'Upper value b' : 'Value b', step: step, anchor: between ? 'start' : 'middle', draggable: true });
+			handles.push({ id: 'b', x: v.b, label: bS, valuetext: bT + (v.b < xmin || v.b > xmax ? ' (off the scale)' : ''), name: 'Upper bound', step: step, anchor: between ? 'start' : 'middle', draggable: true });
 		}
 		if (region !== 'left') {
 			// in "find x" mode for a middle area, a follows from b (equal tails), so only b is moved
 			var dragA = !(mode === 'inverse' && between);
-			handles.push({ id: 'a', x: v.a, label: aS, valuetext: aT + (v.a < xmin || v.a > xmax ? ' (off the scale)' : ''), name: between ? 'Lower value a' : 'Value a', step: step, anchor: between ? 'end' : 'middle', draggable: dragA });
+			handles.push({ id: 'a', x: v.a, label: aS, valuetext: aT + (v.a < xmin || v.a > xmax ? ' (off the scale)' : ''), name: 'Lower bound', step: step, anchor: between ? 'end' : 'middle', draggable: dragA });
 		}
 		graph.render({
 			pdf: m.pdf, ymax: m.ymax,
@@ -320,6 +320,7 @@ function create(cfg) {
 		var v = read(true), status = $('copystatus');
 		if (!v) { status.textContent = 'Fix the entries marked above first.'; return; }
 		var text = cfg.command(Object.assign({}, v, { a: parse($('a').value), b: parse($('b').value), p: v.prob }));
+		if (!text) { status.textContent = cfg.noCommand || 'There is no matching calculator command for this.'; return; }
 		var done = function (ok) { status.textContent = ok ? 'Copied: ' + text : 'Could not copy. The command is: ' + text; };
 		if (navigator.clipboard && navigator.clipboard.writeText) {
 			navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallback(text)); });
@@ -335,6 +336,7 @@ function create(cfg) {
 
 	// ---- wiring ----
 	var graph = DistGraph.create($('graph'), { onMove: onMove });
+	if (window.PlotTools) { PlotTools.attach({ graph: $('graph'), name: cfg.fileName || ID, caption: function () { return $('echo').textContent; } }); }          // size slider, Copy image, Download PNG
 
 	TEXT.forEach(function (id) {
 		var el = $(id);

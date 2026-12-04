@@ -24,8 +24,8 @@
 	var heading = document.getElementById('tool-heading');
 	var status  = document.getElementById('tool-status');
 	var skip    = document.querySelector('.skip-link');
-	// Tool panels are either JSXGraph boards (.jxgbox) or plain HTML sections (.tool-panel).
-	var panels  = Array.prototype.slice.call(document.querySelectorAll('.jxgbox, .tool-panel'));
+	// Every tool lives in its own <section class="tool-panel">.
+	var panels  = Array.prototype.slice.call(document.querySelectorAll('.tool-panel'));
 	var toolButtons = Array.prototype.slice.call(nav.querySelectorAll('[data-tool]'));
 	var menuButtons = Array.prototype.slice.call(nav.querySelectorAll('.dropbtn'));
 

@@ -26,8 +26,6 @@ TODO:
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 
-	<script type="text/javascript" charset="UTF-8" src="https://cdn.jsdelivr.net/npm/jsxgraph@1.4.3/distrib/jsxgraphcore.js"></script>
-	<link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/jsxgraph@1.2.3/distrib/jsxgraph.css" />
 	<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/10.5.0/math.min.js"></script>
 	<script src="https://cdn.jsdelivr.net/npm/jstat@1.9.5/dist/jstat.min.js"></script>
 	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
@@ -52,7 +50,10 @@ TODO:
 		<div class="dropdown-content" id="menu-stats" hidden>
 			<button type="button" class="tablinks" data-tool="list-editor">List Editor</button>
 			<button type="button" class="tablinks" data-tool="one-var-stats" data-title="1-Var Stats">1-Var Stats</button>
-			<button type="button" class="tablinks" data-tool="lin-reg" data-title="Linear Regression">Linear Regression</button>
+			<button type="button" class="tablinks" data-tool="plot-dot" data-title="Dot Plot">Dot Plot</button>
+			<button type="button" class="tablinks" data-tool="plot-box" data-title="Box Plot">Box Plot</button>
+			<button type="button" class="tablinks" data-tool="plot-scatter" data-title="Scatter Plot">Scatter Plot</button>
+			<button type="button" class="tablinks" data-tool="plot-hist" data-title="Histogram">Histogram</button>
 		</div>
 	</div>
 	<div class="dropdown">
@@ -85,6 +86,7 @@ TODO:
 			<button type="button" class="tablinks" data-tool="z-test_2samp">Z Test of Two Means</button>
 			<button type="button" class="tablinks" data-tool="t-test_2samp">T Test of Two Means</button>
 			<button type="button" class="tablinks" data-tool="prop-test_2samp">Z Test of Two Proportions</button>
+			<button type="button" class="tablinks" data-tool="lin-reg" data-title="Linear Regression">Linear Regression</button>
 		</div>
 	</div>
 </nav>
@@ -99,6 +101,7 @@ TODO:
 		<label for="calc-expression">Expression</label>
 		<input type="text" id="calc-expression" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
 		<div id="calc-result" class="calc-result" role="status" aria-live="polite"></div>
+		<div id="calc-keys">
 		<div id="calc-keypad" class="keypad" role="group" aria-label="Calculator keys">
 			<button type="button" class="key key-fn" data-insert="combinations(" aria-label="combinations">nCr</button>
 			<button type="button" class="key key-fn" data-insert="permutations(" aria-label="permutations">nPr</button>
@@ -131,16 +134,35 @@ TODO:
 			<button type="button" class="key key-op" data-insert="+" aria-label="plus">+</button>
 			<button type="submit" class="key key-eq" aria-label="equals">=</button>
 		</div>
+		<details class="calc-fns">
+			<summary>Distribution functions</summary>
+			<div id="calc-fnpad" class="fnpad" role="group" aria-label="Distribution functions">
+				<button type="button" class="key key-fn" data-insert="normalpdf(">normalpdf(</button>
+				<button type="button" class="key key-fn" data-insert="normalcdf(">normalcdf(</button>
+				<button type="button" class="key key-fn" data-insert="invNorm(">invNorm(</button>
+				<button type="button" class="key key-fn" data-insert="tpdf(">tpdf(</button>
+				<button type="button" class="key key-fn" data-insert="tcdf(">tcdf(</button>
+				<button type="button" class="key key-fn" data-insert="invT(">invT(</button>
+				<button type="button" class="key key-fn" data-insert="chi2pdf(">&chi;&sup2;pdf(</button>
+				<button type="button" class="key key-fn" data-insert="chi2cdf(">&chi;&sup2;cdf(</button>
+				<button type="button" class="key key-fn" data-insert="Fpdf(">Fpdf(</button>
+				<button type="button" class="key key-fn" data-insert="Fcdf(">Fcdf(</button>
+				<button type="button" class="key key-fn" data-insert="binompdf(">binompdf(</button>
+				<button type="button" class="key key-fn" data-insert="binomcdf(">binomcdf(</button>
+				<button type="button" class="key key-fn" data-insert="E99">E99</button>
+			</div>
+			<p class="hint">Work like the TI-84: <code>normalcdf(lower, upper, mean, sd)</code>, <code>invNorm(area, mean, sd)</code>, <code>tcdf(lower, upper, df)</code>, <code>invT(area, df)</code>, <code>&chi;&sup2;cdf(lower, upper, df)</code> (type <code>chi2cdf</code>), <code>Fcdf(lower, upper, df1, df2)</code>, <code>binompdf(n, p, x)</code> and <code>binomcdf(n, p, x)</code>. <code>E99</code> is a very large number, for open-ended areas.</p>
+		</details>
+		</div>
 	</form>
 	<details class="about">
 		<summary>About and keyboard help</summary>
-		<p><strong>List Editor:</strong> press <kbd>Enter</kbd> to move down a row (<kbd>Shift</kbd>+<kbd>Enter</kbd> moves up) and <kbd>Tab</kbd> to move across. You can paste a column or block of values copied from a spreadsheet. Click a column heading to sort it; tick <em>Sort lists together</em> to keep each row's values together (like sorting L1 and carrying L2 and L3 along). <em>Undo</em> reverses the last sort, clear, formula or paste, up to 25 steps; <kbd>Ctrl</kbd>+<kbd>Z</kbd> (<kbd>Cmd</kbd>+<kbd>Z</kbd> on a Mac) does the same when focus is on a button. Your lists are remembered while this browser tab stays open.</p>
 		<p><strong>Keyboard shortcut:</strong> press <kbd>Alt</kbd>+<kbd>M</kbd> (<kbd>Option</kbd>+<kbd>M</kbd> on a Mac) from anywhere on the page to move to the menu. Press it again to return to where you were. Use the arrow keys to move around an open menu, and <kbd>Esc</kbd> to close it.</p>
 		<p>Statistics Calculator, created by David Flenner, copyright 2020.</p>
 		<p>This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or any later version.</p>
 		<p>This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.</p>
 		<p>You should have received a copy of the GNU General Public License along with this program. If not, see <a href="https://www.gnu.org/licenses/">https://www.gnu.org/licenses/</a>.</p>
-		<p>Dependencies: <a href="https://jsxgraph.uni-bayreuth.de/wp/index.html">JSXGraph</a>, <a href="https://mathjs.org/">math.js</a>, and <a href="https://jstat.github.io/">jStat</a>.</p>
+		<p>Dependencies: <a href="https://mathjs.org/">math.js</a>, and <a href="https://jstat.github.io/">jStat</a>.</p>
 	</details>
 </section>
 
@@ -212,6 +234,8 @@ TODO:
 			<button type="submit" class="btn btn-small">Apply</button>
 		</form>
 		<button type="button" id="le-undo" class="btn-secondary" aria-disabled="true">Undo</button>
+		<button type="button" id="le-load-csv" class="btn-secondary">Load CSV</button>
+		<input type="file" id="le-csv-file" accept=".csv,.txt,text/csv,text/plain" class="sr-only" tabindex="-1" aria-hidden="true">
 		<div id="le-clear-buttons" class="le-clear" role="group" aria-label="Clear a list">
 			<button type="button" class="btn-secondary" data-clear="0">Clear L1</button>
 			<button type="button" class="btn-secondary" data-clear="1">Clear L2</button>
@@ -240,7 +264,11 @@ TODO:
 	<div id="le-error" class="error" role="alert" hidden></div>
 </section>
 
-<!-- Tool panels drawn by JSXGraph (each tool script draws its own board into one of these) -->
+<!-- Tool panels built by their scripts (each one fills its own empty section) -->
+<section id="plot-dot" class="tool-panel stat-page"></section>
+<section id="plot-box" class="tool-panel stat-page"></section>
+<section id="plot-scatter" class="tool-panel stat-page"></section>
+<section id="plot-hist" class="tool-panel stat-page"></section>
 <section id="standard_normal" class="tool-panel stat-page dist-page"></section>
 <section id="t-distribution" class="tool-panel stat-page dist-page"></section>
 <section id="chi-distribution" class="tool-panel stat-page dist-page"></section>
@@ -265,6 +293,8 @@ TODO:
 <script src="./statscalc/config.js"></script>
 <script src="./statscalc/list_utils.js"></script>
 <script src="./statscalc/stat_calcs.js"></script>
+<script src="./statscalc/ti_functions.js"></script>
+<script src="./statscalc/plot_tools.js"></script>
 <script src="./statscalc/stat_graph.js"></script>
 <script src="./statscalc/stat_page.js"></script>
 
@@ -279,6 +309,8 @@ TODO:
 <script src="./statscalc/calc.js"></script>
 <script src="./statscalc/one_var_stats.js"></script>
 <script src="./statscalc/lin_reg.js"></script>
+<script src="./statscalc/plot_charts.js"></script>
+<script src="./statscalc/plot_pages.js"></script>
 <script src="./statscalc/list_editor.js"></script>
 <script src="./statscalc/ci_mean_z.js"></script>
 <script src="./statscalc/ci_mean_t.js"></script>
@@ -292,6 +324,9 @@ TODO:
 <script src="./statscalc/test_two_means_z.js"></script>
 <script src="./statscalc/test_two_means_t.js"></script>
 <script src="./statscalc/test_two_props.js"></script>
+<script src="./statscalc/screenshot.js"></script>
+<!-- Help sections: must be last, because it adds to every page built above -->
+<script src="./statscalc/page_help.js"></script>
 
 </body>
 </html>

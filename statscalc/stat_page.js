@@ -39,6 +39,10 @@ var StatPage = (function () {
 		return (typeof v === 'number' && isFinite(v)) ? v : NaN;
 	}
 
+	// A level typed as a percentage: 1 or more means a percent (5 -> 0.05, 1 -> 0.01), less than 1 is already a proportion (.05).
+	// 100% is not an allowed level, so the value 1 is always read as 1%.
+	function percent(v) { return v >= 1 ? v / 100 : v; }
+
 	// Check one entry against its description. Returns { value } or { error }.
 	function checkField(spec, text) {
 		var v = parseNumber(text);
@@ -57,6 +61,7 @@ var StatPage = (function () {
 		return '<div class="field">'
 			+ '<label for="' + p + spec.id + '">' + spec.label + '</label>'
 			+ '<input type="text" id="' + p + spec.id + '"' + mode + ' autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">'
+			+ (spec.normalize === percent ? '<div class="field-note" id="' + p + spec.id + '-note" aria-live="polite"></div>' : '')
 			+ '<div class="field-error" id="' + p + spec.id + '-error" hidden></div>'
 			+ '</div>';
 	}
@@ -151,7 +156,7 @@ var StatPage = (function () {
 
 		if (cfg.alpha) {
 			h += '<details class="alpha-opt" id="' + p + 'alphabox"><summary>Show rejection region on graph (optional)</summary>'
-				+ fieldHtml(p, { id: 'alpha', label: 'Significance level, <i>&alpha;</i> <small>(.05 or 5)</small>' }) + '</details>';
+				+ fieldHtml(p, { id: 'alpha', normalize: percent, label: 'Significance level, <i>&alpha;</i> <small>(.05 or 5)</small>' }) + '</details>';
 		}
 
 		h += '<div class="stat-buttons"><button type="submit" class="btn">Calculate</button>'
@@ -184,6 +189,9 @@ var StatPage = (function () {
 		var form = root.querySelector('form');
 		var errorBox = $('error');
 		var results = $('results');
+		if (window.PlotTools && $('graph')) {        // size slider, Copy image, Download PNG (the caption is printed under the picture)
+			PlotTools.attach({ graph: $('graph'), name: cfg.id, caption: function () { return $('figcaption').textContent; } });
+		}
 
 		// Every control that is remembered: { el(s), key, read(), write(v), reset() }
 		var controls = [];
@@ -220,7 +228,7 @@ var StatPage = (function () {
 		if (cfg.alpha) {
 			textSpecs.push({ spec: {
 				id: 'alpha', key: cfg.alpha.key, name: 'the significance level', optional: true,
-				normalize: function (v) { return v > 1 ? v / 100 : v; },
+				normalize: percent,
 				rule: { test: function (v) { return v > 0 && v < 1; }, text: 'between 0 and 1 (or a percentage such as 5)' }
 			}, always: true });
 		}
@@ -289,7 +297,7 @@ var StatPage = (function () {
 				var stored = load(c.key);
 				if (stored !== null && stored !== c.read()) { c.write(stored); changed = true; }
 			});
-			applyMode(); updateEcho();
+			applyMode(); updateEcho(); updatePercentNotes();
 			if (changed) { hideResults(); }
 		}
 
@@ -464,6 +472,17 @@ var StatPage = (function () {
 
 		// ---- wiring ----------------------------------------------------------------
 
+		// "Using 1% (0.01)": shows how a typed level was understood, so 1 versus 0.01 is never a guess
+		function updatePercentNotes() {
+			textSpecs.forEach(function (t) {
+				var note = $(t.spec.id + '-note');
+				if (!note) { return; }
+				var v = parseNumber($(t.spec.id).value);
+				if (v === null || isNaN(v)) { note.textContent = ''; return; }
+				var q = percent(v);
+				note.textContent = (q > 0 && q < 1) ? 'Using ' + String(round(q * 100, 6)) + '% (' + String(round(q, 8)) + ')' : '';
+			});
+		}
 		form.addEventListener('submit', function (e) { e.preventDefault(); calculate(); });
 
 		form.addEventListener('input', function (e) {
@@ -475,7 +494,7 @@ var StatPage = (function () {
 				}
 			});
 			controls.forEach(function (c) { save(c.key, c.read()); });
-			updateEcho(); hideResults();
+			updateEcho(); hideResults(); updatePercentNotes();
 		});
 
 		form.addEventListener('change', function () {
@@ -485,7 +504,7 @@ var StatPage = (function () {
 
 		$('clear').addEventListener('click', function () {
 			controls.forEach(function (c) { c.reset(); drop(c.key); });
-			applyMode(); updateEcho(); clearFieldErrors(); hideResults();
+			applyMode(); updateEcho(); updatePercentNotes(); clearFieldErrors(); hideResults();
 			if (cfg.alpha) { $('alphabox').open = false; }
 			var first = form.querySelector('input[type="text"]');
 			if (first) { first.focus(); }
@@ -502,5 +521,5 @@ var StatPage = (function () {
 		return { calculate: calculate };
 	}
 
-	return { create: create };
+	return { create: create, percent: percent };
 })();

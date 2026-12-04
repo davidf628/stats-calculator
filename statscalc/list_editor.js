@@ -4,8 +4,10 @@
 //   - Rows are added on demand, up to MAXLISTSIZE (999, like the TI-84).
 //   - Enter moves down a row (Shift+Enter up), Tab moves across, and the
 //     Up / Down arrow keys move between rows.
-//   - Pasting several values from a spreadsheet fills the cells below and to
-//     the right of the one that was pasted into.
+//   - Pasting several values (from a spreadsheet, or comma / tab / space separated)
+//     fills the cells below and to the right of the one that was pasted into.
+//     A single line of comma-separated numbers is one list and fills DOWN a column.
+//   - Load CSV replaces L1-L3 with the columns of a .csv or text file.
 //   - Entries that are not numbers are flagged as they are entered.
 //   - Click a column heading to sort that list.  With "Sort lists together"
 //     ticked, the other lists move with it so every row stays together.
@@ -323,52 +325,158 @@
         if (target < rowCount()) { focusCell(list, target); }
     });
 
-    // Pasting several values (e.g. a column or block copied from a spreadsheet)
+    // ---------------------------------------------------- pasting and loading tables
+
+    // Split one line of fields on a delimiter, honoring "quoted, fields" (a doubled "" is a quote mark).
+    function splitLine(line, delim) {
+        var out = [], cur = '', quoted = false;
+        for (var k = 0; k < line.length; k++) {
+            var ch = line.charAt(k);
+            if (quoted) {
+                if (ch === '"') {
+                    if (line.charAt(k + 1) === '"') { cur += '"'; k++; } else { quoted = false; }
+                } else { cur += ch; }
+            } else if (ch === '"' && cur.trim() === '') { quoted = true; cur = ''; }
+            else if (ch === delim) { out.push(cur); cur = ''; }
+            else { cur += ch; }
+        }
+        out.push(cur);
+        return out.map(function (f) { return f.trim(); });
+    }
+
+    var PLAIN_NUMBER = /^[-+−]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
+
+    // Turn pasted or loaded text into { rows: [[field, ...], ...], header: [..] or null }, or null when the text
+    // is a single plain value (the browser should paste that normally).
+    //   - tab, comma or semicolon separated values, one line per row (a spreadsheet, or a .csv file)
+    //   - several numbers separated by spaces
+    //   - a single line of comma/semicolon/space separated values is a LIST, so it is filled DOWN one column
+    //     (a single line with tabs is a spreadsheet row, so it goes across)
+    //   - a first row that is all words (no numbers) is a heading row and is set aside
+    function parseTable(text) {
+        text = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+        if (text.trim() === '') { return null; }
+        var lines = text.split('\n');
+        var delim = null;
+        if (text.indexOf('\t') >= 0) { delim = '\t'; }
+        else if (text.indexOf(',') >= 0) { delim = ','; }
+        else if (text.indexOf(';') >= 0) { delim = ';'; }
+        var rows;
+        if (delim) {
+            rows = lines.map(function (ln) { return splitLine(ln, delim); });
+        } else if (lines.every(function (ln) { var t = ln.trim().split(/\s+/); return t.length > 1 && t.every(function (w) { return PLAIN_NUMBER.test(w); }); })) {
+            rows = lines.map(function (ln) { return ln.trim().split(/\s+/); });
+            delim = ' ';
+        } else if (lines.length > 1) {
+            rows = lines.map(function (ln) { return [ln.trim()]; });
+        } else {
+            return null;                                   // one value
+        }
+        if (lines.length === 1 && delim !== '\t') {      // one line of values: a list, filled down a column
+            var f = rows[0];
+            while (f.length > 1 && f[f.length - 1] === '') { f.pop(); }
+            rows = f.map(function (x) { return [x]; });
+        }
+        var header = null;
+        if (rows.length >= 2) {
+            var first = rows[0], second = rows[1];
+            var allWords = first.every(function (x) { return x !== '' && parseCell(x) === null; });
+            var someNumber = second.some(function (x) { return x !== '' && parseCell(x) !== null; });
+            if (allWords && someNumber) { header = first; rows = rows.slice(1); }
+        }
+        return { rows: rows, header: header };
+    }
+
+    // Put rows of text into the lists starting at (startList, startRow).  Returns a summary of what happened.
+    function fillRows(rows, startList, startRow) {
+        var info = { rowsUsed: 0, colsUsed: 0, droppedColumns: false, truncated: false, notNumbers: 0 };
+        for (var i = 0; i < rows.length; i++) {
+            var row = startRow + i;
+            if (row >= MAX_ROWS) { info.truncated = true; break; }
+            ensureRows(row + 1);
+            for (var j = 0; j < rows[i].length; j++) {
+                var c = startList + j;
+                if (c > 2) { info.droppedColumns = true; break; }
+                var target = cols[c][row];
+                target.value = rows[i][j].trim();
+                if (!validateCell(target)) { info.notNumbers++; }
+                info.colsUsed = Math.max(info.colsUsed, j + 1);
+            }
+            info.rowsUsed++;
+        }
+        return info;
+    }
+
+    function describeFill(info, startList, startRow, parsed) {
+        var message = 'Pasted ' + info.rowsUsed + (info.rowsUsed === 1 ? ' row' : ' rows') + ' into '
+            + NAMES[startList] + (info.colsUsed > 1 ? '–' + NAMES[startList + info.colsUsed - 1] : '')
+            + ' starting at row ' + (startRow + 1) + '.';
+        if (parsed.header) { message += ' The heading row (' + parsed.header.join(', ') + ') was left out.'; }
+        if (info.droppedColumns) { message += ' Columns beyond L3 were ignored.'; }
+        if (info.truncated) { message += ' Only ' + MAX_ROWS + ' rows fit; the rest were ignored.'; }
+        if (info.notNumbers) { message += ' ' + info.notNumbers + (info.notNumbers === 1 ? ' entry is' : ' entries are') + ' not a number (marked).'; }
+        return message;
+    }
+
+    // Pasting several values (a column or block from a spreadsheet, or comma / tab / space separated numbers)
     body.addEventListener('paste', function (e) {
         var cell = e.target;
         if (!cell.classList.contains('le-cell')) { return; }
 
         var text = (e.clipboardData || window.clipboardData).getData('text');
-        text = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
-        if (text.indexOf('\n') < 0 && text.indexOf('\t') < 0) {
-            return;                           // a single value: let the browser paste it normally
-        }
+        var parsed = parseTable(text);
+        if (!parsed) { return; }                           // a single value: let the browser paste it normally
         e.preventDefault();
         var before = takeSnapshot();
 
         var startList = Number(cell.getAttribute('data-list'));
         var startRow = Number(cell.getAttribute('data-row'));
-        var lines = text.split('\n');
-        var rowsUsed = 0, colsUsed = 0, droppedColumns = false, truncated = false, notNumbers = 0;
+        var info = fillRows(parsed.rows, startList, startRow);
+        for (var k = 0; k < info.colsUsed; k++) { setSortState(startList + k, 'none'); }
+        ensureBuffer(startRow + info.rowsUsed);
 
-        for (var i = 0; i < lines.length; i++) {
-            var row = startRow + i;
-            if (row >= MAX_ROWS) { truncated = true; break; }
-            ensureRows(row + 1);
-            var fields = lines[i].split('\t');
-            for (var j = 0; j < fields.length; j++) {
-                var c = startList + j;
-                if (c > 2) { droppedColumns = true; break; }
-                var target = cols[c][row];
-                target.value = fields[j].trim();
-                if (!validateCell(target)) { notNumbers++; }
-                colsUsed = Math.max(colsUsed, j + 1);
-            }
-            rowsUsed++;
-        }
-        for (var k = 0; k < colsUsed; k++) { setSortState(startList + k, 'none'); }
-        ensureBuffer(startRow + rowsUsed);
-
-        var message = 'Pasted ' + rowsUsed + (rowsUsed === 1 ? ' row' : ' rows') + ' into '
-            + NAMES[startList] + (colsUsed > 1 ? '\u2013' + NAMES[startList + colsUsed - 1] : '')
-            + ' starting at row ' + (startRow + 1) + '.';
-        if (droppedColumns) { message += ' Columns beyond L3 were ignored.'; }
-        if (truncated) { message += ' Only ' + MAX_ROWS + ' rows fit; the rest were ignored.'; }
-        if (notNumbers) { message += ' ' + notNumbers + (notNumbers === 1 ? ' entry is' : ' entries are') + ' not a number (marked).'; }
-        if (notNumbers) { showError(message); } else { announce(message); }
+        var message = describeFill(info, startList, startRow, parsed);
+        if (info.notNumbers) { showError(message); } else { announce(message); }
         commitChange('the paste', before);
         updateNow();
     });
+
+    // "Load CSV": replace L1-L3 with the columns of a .csv (or text) file
+    var csvButton = document.getElementById('le-load-csv');
+    var csvInput = document.getElementById('le-csv-file');
+    var MAX_FILE_BYTES = 2000000;
+
+    function loadTableText(text, fileName) {
+        var parsed = parseTable(text);
+        if (!parsed || parsed.rows.length === 0) { showError('There are no values to load in ' + fileName + '.'); return; }
+        var before = takeSnapshot();
+        cols.forEach(function (list, c) { list.forEach(function (cell) { cell.value = ''; setInvalid(cell, false); }); setSortState(c, 'none'); });
+        var info = fillRows(parsed.rows, 0, 0);
+        ensureBuffer(info.rowsUsed);
+        var message = 'Loaded ' + info.rowsUsed + (info.rowsUsed === 1 ? ' row' : ' rows') + ' from ' + fileName + ' into '
+            + NAMES[0] + (info.colsUsed > 1 ? '–' + NAMES[info.colsUsed - 1] : '') + '.';
+        if (info.colsUsed < 3) { message += ' ' + NAMES.slice(info.colsUsed).join(' and ') + ' ' + (3 - info.colsUsed === 1 ? 'was' : 'were') + ' cleared.'; }
+        if (parsed.header) { message += ' The heading row (' + parsed.header.join(', ') + ') was left out.'; }
+        if (info.droppedColumns) { message += ' Only the first three columns were loaded.'; }
+        if (info.truncated) { message += ' Only ' + MAX_ROWS + ' rows fit; the rest were ignored.'; }
+        if (info.notNumbers) { message += ' ' + info.notNumbers + (info.notNumbers === 1 ? ' entry is' : ' entries are') + ' not a number (marked).'; }
+        if (info.notNumbers) { showError(message); } else { announce(message); }
+        commitChange('loading ' + fileName, before);
+        updateNow();
+    }
+
+    if (csvButton && csvInput) {
+        csvButton.addEventListener('click', function () { csvInput.value = ''; csvInput.click(); });
+        csvInput.addEventListener('change', function () {
+            var file = csvInput.files && csvInput.files[0];
+            if (!file) { return; }
+            if (file.size > MAX_FILE_BYTES) { showError(file.name + ' is too large to load (the limit is 2 MB).'); return; }
+            var reader = new FileReader();
+            reader.onload = function () { loadTableText(String(reader.result), file.name); };
+            reader.onerror = function () { showError('The file ' + file.name + ' could not be read.'); };
+            reader.readAsText(file);
+        });
+    }
 
     // ----------------------------------------------------------- sort / clear
 

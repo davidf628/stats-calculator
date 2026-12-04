@@ -900,3 +900,128 @@ details.alpha-opt .field { max-width: 14rem; }
 .dg-bar { fill: #fff; stroke: #333; stroke-width: 1; }
 .dg-bar-on { fill: #005a9c; fill-opacity: 0.75; stroke: #003f6e; stroke-width: 1; }
 .dist-note { margin: 2px 0 6px; font-size: 0.95rem; font-style: italic; color: #333; }
+
+/* ---- Calc screen: distribution function keys (a drop-down under the keypad) ---- */
+.calc-fns { margin-top: 12px; }
+.calc-fns summary { min-height: 44px; display: flex; align-items: center; font-weight: bold; cursor: pointer; }
+.fnpad {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));      /* two keys across on a phone... */
+	gap: 8px;
+	max-width: 420px;
+}
+@media (min-width: 420px) {
+	.fnpad { grid-template-columns: repeat(3, minmax(0, 1fr)); }     /* ...three when there is room */
+}
+.fnpad .key { font-size: 1rem; }
+
+/* ---- Pictures of graphs: size slider, Copy image, Download PNG (statscalc/plot_tools.js) ---- */
+.plot-tools {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 14px;
+	margin: 8px 0 4px;
+}
+.pt-size {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+.pt-width { width: 10rem; min-height: 44px; }
+.pt-out { min-width: 6.5rem; }
+.pt-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.pt-status { flex-basis: 100%; min-height: 1.2em; }
+
+/* ---- Stats-menu plots: dot, box, scatter, histogram (statscalc/plot_pages.js, plot_charts.js) ---- */
+.tool-panel.plot-page { max-width: 760px; }
+.plot-page .plot-form { align-items: flex-end; }
+.plot-page .plot-lists,
+.plot-page .plot-choice {
+	margin: 0;
+	padding: 4px 10px 6px;
+	border: 2px solid #c8c8c8;
+	border-radius: 6px;
+}
+.plot-page .plot-lists legend,
+.plot-page .plot-choice legend { padding: 0 6px; font-weight: bold; }
+.plot-page .plot-choice .check { display: block; }
+.plot-page .check { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-right: 10px; }
+.plot-page .check input { width: 1.2rem; height: 1.2rem; }
+.plot-labels { margin-top: 8px; }
+.plot-labels .field { max-width: 22rem; margin-bottom: 8px; }
+.plot-figure { margin: 10px 0 4px; }
+.plot-figure figcaption { margin: 6px 0 0; font-size: 1rem; }
+.plot-graph { width: 100%; }
+.plot-data { margin-top: 10px; }
+.plot-data summary { cursor: pointer; padding: 8px 0; font-weight: bold; }
+.plot-data table { max-width: 100%; }
+.plot-data td { text-align: right; }
+
+.pl-svg { display: block; width: 100%; height: auto; background: #fff; border: 1px solid #c8c8c8; border-radius: 6px; }
+.pl-axis { stroke: #000; stroke-width: 1.5; fill: none; }
+.pl-tick { stroke: #444; stroke-width: 1; }
+.pl-grid { stroke: #dcdcdc; stroke-width: 1; }
+.pl-ticklabel { font-size: 13px; fill: #000; }
+.pl-title { font-size: 17px; font-weight: bold; fill: #000; }
+.pl-axislabel { font-size: 14px; fill: #000; }
+.pl-grouplabel { font-size: 14px; fill: #000; }
+.pl-count { font-size: 12px; fill: #000; }
+.pl-dot { fill: #005a9c; stroke: #fff; stroke-width: 0.6; }
+.pl-bar { fill: #005a9c; stroke: #fff; stroke-width: 1.5; }
+.pl-point { fill: #005a9c; fill-opacity: 0.75; stroke: #fff; stroke-width: 1; }
+.pl-line { stroke: #b00020; stroke-width: 2.5; fill: none; }
+.pl-box { fill: #cfe3f5; stroke: #003f6e; stroke-width: 2; }
+.pl-median { stroke: #000; stroke-width: 3.5; }
+.pl-whisker { stroke: #003f6e; stroke-width: 2; fill: none; }
+.pl-outlier { fill: #fff; stroke: #003f6e; stroke-width: 2; }
+.plot-data th[scope="col"] { text-align: right; }
+.plot-data th[scope="col"]:first-child { text-align: left; }
+
+/* ---- Help at the bottom of every page (statscalc/page_help.js) ---- */
+details.page-help {
+	margin-top: 14px;
+	border-top: 2px solid #c8c8c8;
+	padding-top: 4px;
+}
+details.page-help > summary,
+details.dist-help > summary {
+	cursor: pointer;
+	padding: 10px 0;
+	font-weight: bold;
+	min-height: 24px;
+}
+.page-help-body ul { margin: 4px 0 8px; padding-left: 1.3rem; }
+.page-help-body li { margin: 0 0 6px; }
+.help-shot { margin-top: 10px; padding: 8px 12px 10px; border: 2px solid #c8c8c8; border-radius: 6px; }
+.help-shot h4 { margin: 2px 0 6px; font-size: 1.05rem; }
+.help-shot p { margin: 0 0 8px; }
+.help-shot .stat-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.hs-status { display: block; min-height: 1.2em; margin-top: 6px; }
+
+/* ---- Version 17 tweaks ---- */
+.calc-fns summary {
+	list-style: none;
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	padding: 6px 14px;
+	color: #003f6e;
+	background: #fff;
+	border: 2px solid #005a9c;
+	border-radius: 4px;
+	font-weight: bold;
+	cursor: pointer;
+}
+.calc-fns summary::-webkit-details-marker { display: none; }
+.calc-fns summary::after { content: "\25BE"; }
+.calc-fns[open] summary::after { content: "\25B4"; }
+.calc-fns summary:hover { background: #e3edf8; }
+.calc-fns .fnpad { margin-top: 8px; }
+.plot-form { margin: 0; }
+.plot-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 14px; margin-bottom: 8px; }
+.help-picture { margin-top: 10px; padding: 8px 12px 10px; border: 2px solid #c8c8c8; border-radius: 6px; }
+.help-picture h4 { margin: 2px 0 6px; font-size: 1.05rem; }
+.page-help-body h4 { margin: 12px 0 4px; font-size: 1.05rem; }

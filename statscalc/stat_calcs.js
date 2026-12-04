@@ -171,7 +171,40 @@ var StatCalcs = (function () {
 		return String(round(p, PRECISION));
 	}
 
+
+	// ---- exact binomial probabilities (used by the Binomial page and the Calc screen's binompdf / binomcdf) ----
+	function lgamma(z) {                       // Lanczos approximation (about 15 digits)
+		var c = [57.1562356658629235, -59.5979603554754912, 14.1360979747417471, -0.491913816097620199, 0.339946499848118887e-4, 0.465236289270485756e-4, -0.983744753048795646e-4, 0.158088703224912494e-3, -0.210264441724104883e-3, 0.217439618115212643e-3, -0.164318106536763890e-3, 0.844182239838527433e-4, -0.261908384015814087e-4, 0.368991826595316234e-5];
+		var y = z, x = z, tmp = x + 5.24218750000000000;
+		tmp = (x + 0.5) * Math.log(tmp) - tmp;
+		var ser = 0.999999999999997092;
+		for (var j = 0; j < 14; j++) { ser += c[j] / ++y; }
+		return tmp + Math.log(2.5066282746310005 * ser / x);
+	}
+	function logFact(k) { return k < 2 ? 0 : lgamma(k + 1); }
+	function binomPmf(n, p, k) {
+		if (k < 0 || k > n) { return 0; }
+		if (p === 0) { return k === 0 ? 1 : 0; }
+		if (p === 1) { return k === n ? 1 : 0; }
+		return Math.exp(logFact(n) - logFact(k) - logFact(n - k) + k * Math.log(p) + (n - k) * Math.log(1 - p));
+	}
+	function binomRange(n, p, lo, hi) {          // P(lo <= X <= hi), adding terms; the nearer tail is used when that is shorter
+		lo = Math.max(lo, 0); hi = Math.min(hi, n);
+		if (hi < lo) { return 0; }
+		var s = 0, k;
+		if (hi - lo > n / 2) {                  // 1 - (the two outside pieces) is shorter
+			var out = 0;
+			for (k = 0; k < lo; k++) { out += binomPmf(n, p, k); }
+			for (k = hi + 1; k <= n; k++) { out += binomPmf(n, p, k); }
+			return Math.max(0, 1 - out);
+		}
+		for (k = lo; k <= hi; k++) { s += binomPmf(n, p, k); }
+		return Math.min(1, s);
+	}
+
 	return {
+		binomPmf: binomPmf,
+		binomRange: binomRange,
 		sampleSummary: sampleSummary,
 		tailProbability: tailProbability,
 		tTestOneMean: tTestOneMean,

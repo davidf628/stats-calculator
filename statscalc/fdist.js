@@ -26,7 +26,9 @@ window.FPage = DistPage.create({
 		} }
 	],
 
-	helpExtra: '<li>For a middle area, <b>x-value</b> finds <i>a</i> and <i>b</i> with the same area in each tail.</li>',
+	helpExtra: '<li>For a middle area, <b>Inverse</b> finds the lower and upper bounds with the same area in each tail.</li><li>A TI calculator has no inverse for this distribution, so <b>Copy calculator command</b> works only in <b>Area</b> mode.</li>',
+	commandNames: '<code>Fcdf</code>',
+	noCommand: 'A TI calculator has no inverse for this distribution, so there is no command to copy.',
 
 	model: function (v) {
 		var d1 = v.df1, d2 = v.df2;
@@ -41,6 +43,14 @@ window.FPage = DistPage.create({
 			// the curve rises without limit at 0 when df1 is below 2; the heights below are the ones the original page used
 			ymax: d1 < 2 ? 2.5 : (d1 < 3 ? 1.5 : jStat.centralF.pdf(jStat.centralF.mode(d1, d2), d1, d2) * 1.1)
 		};
+	},
+
+	// the matching TI command (the TI has no inverse for F)
+	command: function (o) {
+		if (o.mode !== 'area') { return null; }
+		if (o.region === 'between') { return 'Fcdf(' + o.a + ', ' + o.b + ', ' + o.df1 + ', ' + o.df2 + ')'; }
+		if (o.region === 'left') { return 'Fcdf(0, ' + o.b + ', ' + o.df1 + ', ' + o.df2 + ')'; }
+		return 'Fcdf(' + o.a + ', E99, ' + o.df1 + ', ' + o.df2 + ')';
 	},
 
 	title: function (v, fmt) { return 'F curve with ' + fmt(v.df1) + ' and ' + fmt(v.df2) + ' degrees of freedom'; }

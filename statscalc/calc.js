@@ -13,7 +13,7 @@
     var form    = document.getElementById('calc-form');
     var input   = document.getElementById('calc-expression');
     var result  = document.getElementById('calc-result');
-    var keypad  = document.getElementById('calc-keypad');
+    var keypad  = document.getElementById('calc-keys');        // the number keypad and the distribution-function keys
     var lastAnswer = 0;
 
     // ----------------------------------------------------------- the keypad
@@ -70,11 +70,13 @@
     }
 
     function normalize(expr) {
-        return expr
+        expr = expr
             .replace(/\u00d7/g, '*')          // ×
             .replace(/\u00f7/g, '/')          // ÷
             .replace(/[\u2212\u2013]/g, '-')  // − –
             .replace(/\bAns\b/g, 'ans');
+        // normalcdf, NormalCDF, χ²cdf ... all mean the same function (see ti_functions.js)
+        return window.TIFunctions ? window.TIFunctions.canonicalNames(expr) : expr;
     }
 
     // Old-style  1-var_stats(L1,L2)  /  lin_reg(L1,L2)  typed into the box.
